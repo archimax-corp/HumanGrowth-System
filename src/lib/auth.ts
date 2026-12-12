@@ -34,6 +34,20 @@ export function buatAuth(pool: pg.Pool, kms: Kms) {
       await jalan((q) => q('select auth_lokal.buka($1,$2,$3,$4,$5)', [m!.auth_user_id, m!.sandi, sidikToken(token), i.ip, i.agen]), i.ip);
       return token;
     },
+    /** Menghitung upaya; true bila email dimiliki akun aktif. */
+    async emailMulai(email: string, ip: string, kirim: boolean) {
+      const [r] = await jalan((q) => q<{ h: string }>('select auth_lokal.email_mulai($1,$2,$3) h', [email, ip, kirim]), ip);
+      if (r!.h === 'BATAS') throw new GalatMasuk('Terlalu banyak percobaan. Coba lagi satu jam lagi.');
+      return r!.h === 'ADA';
+    },
+    /** Panggil hanya sesudah email terbukti. Hasilnya token sesi, atau token ganti sandi untuk LUPA. */
+    async emailTerbukti(i: { email: string; kode: string; cara: 'GOOGLE' | 'EMAIL' | 'LUPA'; ip: string; agen: string }) {
+      const token = tokenBaru();
+      const [r] = await jalan((q) => q<{ h: string }>('select auth_lokal.email_terbukti($1,$2,$3,$4,$5,$6) h', [i.email, i.kode, i.cara, sidikToken(token), i.ip, i.agen]), i.ip);
+      if (r!.h === 'GANDA') throw new GalatMasuk('Email ini dipakai di beberapa perusahaan. Isi kode perusahaan, lalu ulangi.');
+      if (r!.h !== 'OK') throw new GalatMasuk('Email ini belum terdaftar pada akun aktif. Minta HRD mengisinya di data karyawan Anda.');
+      return token;
+    },
     lihat: async (token: string): Promise<Sesi | null> => (await jalan((q) => q<Sesi>('select * from auth_lokal.lihat($1)', [sidikToken(token)])))[0] ?? null,
     tutup: (token: string) => jalan((q) => q('select auth_lokal.tutup($1)', [sidikToken(token)])),
     async gantiSandi(token: string, lama: string, baru: string, terlarang: string[]) {

@@ -37,9 +37,9 @@ function Baru() {
   if (!buka) return <button className="tombol lapis gradasi justify-self-start text-white" onClick={() => setBuka(true)}>Tambah perusahaan</button>;
   return (
     <form method="post" className="kartu grid gap-5 p-5" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); startTransition(() => kirim(f)); }}>
-      <div className="grid gap-4 sm:grid-cols-2">{isi('kode', 'Kode perusahaan (untuk login)', { pattern: '[a-z0-9\\-]{3,32}', title: '3–32 huruf kecil, angka, atau tanda hubung', autoCapitalize: 'none' })}{isi('nama', 'Nama grup')}{isi('perusahaan', 'Nama PT pertama')}{isi('kontak', 'Kontak kepatuhan (surel)', { type: 'email', required: false })}</div>
-      <fieldset className="grid gap-4 sm:grid-cols-3"><legend className="mb-2 font-semibold">Undangan Manajer HRD</legend>{isi('hrd_nama', 'Nama')}{isi('hrd_nik', 'NIK karyawan')}{isi('hrd_email', 'Surel (opsional)', { type: 'email', required: false })}</fieldset>
-      <fieldset className="grid gap-4 sm:grid-cols-3"><legend className="mb-2 font-semibold">Undangan Direktur Utama</legend>{isi('dir_nama', 'Nama')}{isi('dir_nik', 'NIK karyawan')}{isi('dir_email', 'Surel (opsional)', { type: 'email', required: false })}</fieldset>
+      <div className="grid gap-4 sm:grid-cols-2">{isi('kode', 'Kode perusahaan (untuk login)', { pattern: '[a-z0-9\\-]{3,32}', title: '3–32 huruf kecil, angka, atau tanda hubung', autoCapitalize: 'none' })}{isi('nama', 'Nama grup')}{isi('perusahaan', 'Nama PT pertama')}{isi('kontak', 'Kontak kepatuhan (email)', { type: 'email', required: false })}</div>
+      <fieldset className="grid gap-4 sm:grid-cols-3"><legend className="mb-2 font-semibold">Undangan Manajer HRD</legend>{isi('hrd_nama', 'Nama')}{isi('hrd_nik', 'NIK karyawan')}{isi('hrd_email', 'Email (opsional)', { type: 'email', required: false })}</fieldset>
+      <fieldset className="grid gap-4 sm:grid-cols-3"><legend className="mb-2 font-semibold">Undangan Direktur Utama</legend>{isi('dir_nama', 'Nama')}{isi('dir_nik', 'NIK karyawan')}{isi('dir_email', 'Email (opsional)', { type: 'email', required: false })}</fieldset>
       <p aria-live="assertive" className="text-sm text-galat">{h.pesan}</p>
       <div className="flex justify-end gap-2"><button type="button" className="tombol lapis text-biru" onClick={() => setBuka(false)}>Batal</button><button disabled={sibuk} className="tombol lapis gradasi text-white">{sibuk ? 'Memproses…' : 'Buat perusahaan'}</button></div>
     </form>

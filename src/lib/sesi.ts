@@ -4,14 +4,16 @@ import path from 'node:path';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
+import { buatBukti, type Bukti } from './bukti';
 import { buatAuth, sidikToken, tokenBaru, type Auth, type Sesi } from './auth';
 import { pool, sebagai, sebagaiPemilikDev, type Klaim, type Kueri } from './db';
 import { kmsAplikasi } from './kunci';
 
 const produksi = process.env.NODE_ENV === 'production';
 const NAMA = produksi ? '__Host-hr_sesi' : 'hr_sesi';
-const g = globalThis as unknown as { _auth?: Auth };
+const g = globalThis as unknown as { _auth?: Auth; _bukti?: Bukti };
 export const auth = () => (g._auth ??= buatAuth(pool(), kmsAplikasi(path.join(process.cwd(), '.kunci', 'induk'))));
+export const bukti = () => (g._bukti ??= buatBukti(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY));
 
 export async function pasangToken(token: string) {
   (await cookies()).set(NAMA, token, { httpOnly: true, secure: produksi, sameSite: 'lax', path: '/', maxAge: 12 * 3600 });
@@ -68,6 +70,13 @@ export async function bukaTenant(s: Sesi) {
       and exists (select 1 from hari_ini_entitas_saya() h where m.berlaku @> h.hari)`);
     if (kursi.length === 1) await q('select pilih_kursi_aktif($1)', [kursi[0]!.kursi_id]);
   });
+}
+/** Memasang sesi yang baru dibuka; mengembalikan halaman tujuannya. */
+export async function mulaiSesi(t: string) {
+  await pasangToken(t);
+  const s = (await auth().lihat(t))!;
+  if (s.jenis === 'TENANT') await bukaTenant(s);
+  return s.wajib_ganti ? '/akun?ganti=1' : s.mfa_aktif ? '/masuk/mfa' : s.jenis === 'PLATFORM' ? '/akun?mfa=1' : '/';
 }
 
 /** Masuk tanpa sandi ke akun contoh. Hanya bila HR_DEV_MASUK=1 dan bukan produksi. */

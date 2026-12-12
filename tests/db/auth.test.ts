@@ -132,6 +132,60 @@ describe('aktivasi dan login', () => {
   });
 });
 
+describe('masuk lewat email terbukti', () => {
+  const bukti = (email: string, cara: 'GOOGLE' | 'EMAIL' | 'LUPA', kodeT = '') => auth.emailTerbukti({ email, kode: kodeT, cara, ip: '10.0.0.2', agen: 'uji' });
+  it('lupa sandi: satu kata sandi baru untuk NIK dan email, yang lama mati, sesi lain keluar, Google tetap masuk', async () => {
+    const x = await akunBaru('Lupa Satu', 'lupa1@contoh.test');
+    await auth.aktivasi(x.t, S);
+    const lama = await login(x.nik, S), g = await bukti('lupa1@contoh.test', 'GOOGLE');
+    expect(await auth.lihat(g)).toMatchObject({ aal: 'aal1', nama: 'Lupa Satu' });
+    const t = await bukti('LUPA1@contoh.test', 'LUPA');
+    expect(await auth.lihat(t)).toBeNull(); // token ganti sandi bukan token sesi
+    expect((await baris(`select kedaluwarsa < now() + interval '31 minutes' s from auth_lokal.token_sekali where token_hash=$1`, [sidikToken(t)]))[0].s).toBe(true);
+    await auth.aktivasi(t, S2);
+    expect([await auth.lihat(lama), await auth.lihat(g)]).toEqual([null, null]);
+    expect(await galat(auth.aktivasi(t, S))).toContain('tidak berlaku');
+    for (const n of [x.nik, 'lupa1@contoh.test']) { expect(await galat(login(n, S))).not.toBe('OK'); expect(await galat(login(n, S2))).toBe('OK'); }
+    expect(await galat(bukti('lupa1@contoh.test', 'GOOGLE'))).toBe('OK');
+  });
+  it('MFA tetap diminta', async () => {
+    const x = await akunBaru('Email Mfa', 'mfa1@contoh.test');
+    await auth.aktivasi(x.t, S); await daftarMfa(await login(x.nik, S));
+    const t = await bukti('mfa1@contoh.test', 'GOOGLE');
+    await kueri(t, `select masuk_tenant('a-auth')`);
+    expect((await kueri(t, 'select tenant_saya() t'))[0].t).toBeNull();
+  });
+  it('email tidak dikenal, akun nonaktif, dan email di dua perusahaan', async () => {
+    const x = await akunBaru('Ganda', 'ganda@contoh.test');
+    expect(await galat(bukti('asing@contoh.test', 'GOOGLE'))).toContain('belum terdaftar');
+    const B = await tenantContoh(db.c, 'b-auth');
+    await masuk(db.url, B.hrdO, 'b-auth', B.kHrd);
+    const o = await B.orang('Ganda', false);
+    await sebagai(db.url, B.hrdO, (q) => q('select buat_akun($1,$2,$3)', [o.orang, 'ganda@contoh.test', sidikToken(tokenBaru())]));
+    expect(await galat(bukti('ganda@contoh.test', 'EMAIL'))).toContain('beberapa perusahaan');
+    expect(await auth.lihat(await bukti('ganda@contoh.test', 'EMAIL', ' B-AUTH '))).toMatchObject({ tenant_kode: 'b-auth' });
+    await sebagai(db.url, A.hrdO, (q) => q(`select ubah_status_akun($1,false,'Akun diduga dibobol')`, [x.orang]));
+    expect(await galat(bukti('ganda@contoh.test', 'EMAIL', 'a-auth'))).toContain('belum terdaftar');
+  });
+  it('batas kirim 5 dan periksa 10 per jam, sama untuk email asing, juga saat paralel', async () => {
+    expect(await auth.emailMulai('lupa1@contoh.test', '10.2.0.1', true)).toBe(true);
+    for (const [kirim, maks] of [[true, 5], [false, 10]] as const) {
+      const h = await Promise.all(Array.from({ length: 14 }, (_, i) => galat(auth.emailMulai('tebak@contoh.test', '10.2.1.' + i, kirim))));
+      expect(h.filter((x) => x === 'OK')).toHaveLength(maks);
+    }
+  });
+  it('HRD mengubah email: bukan miliknya sendiri, bukan oleh manajer, sesi lama putus, email lama mati', async () => {
+    const x = await akunBaru('Ubah Email', 'salah@contoh.test');
+    await auth.aktivasi(x.t, S);
+    const t = await bukti('salah@contoh.test', 'EMAIL'), l = await bukti('salah@contoh.test', 'LUPA');
+    const ubah = (u: Pengguna, orang: string) => kode(sebagai(db.url, u, (q) => q(`select ubah_email_akun($1,' Benar@Contoh.test ')`, [orang])));
+    expect([await ubah(A.mgr, x.orang), await ubah(A.hrdO, A.hrdO.orang), await ubah(A.hrdO, x.orang)]).toEqual(['42501', '42501', 'OK']);
+    expect([await auth.lihat(t), await auth.infoToken(l)]).toEqual([null, null]);
+    expect(await galat(bukti('salah@contoh.test', 'EMAIL'))).toContain('belum terdaftar');
+    expect(await galat(login('benar@contoh.test', S))).toBe('OK');
+  });
+});
+
 describe('MFA (F6.2, AC35)', () => {
   it('daftar, token dirotasi, kode sekali pakai, akun ber-MFA buta di aal1', async () => {
     const x = await akunBaru('Mfa Satu');
@@ -214,7 +268,7 @@ describe('Super Admin bawaan dan platform', () => {
     expect(await kode(plat(b, 'select * from platform.daftar_tenant()'))).toBe('42501');
     expect(await galat(login('admin', 'Admin123', ''))).not.toBe('OK');
     token = (await daftarMfa(b)).token;
-    expect((await plat(token, 'select kode from platform.daftar_tenant()')).map((x) => x.kode)).toEqual(['a-auth']);
+    expect((await plat(token, 'select kode from platform.daftar_tenant()')).map((x) => x.kode)).toEqual(['a-auth', 'b-auth']);
   });
   it('tidak melihat data karyawan dan tidak punya kursi atau peran', async () => {
     expect((await plat(token, 'select (select count(*)::int from orang) o, (select count(*)::int from hubungan_kerja_versi) h, tenant_saya() t, (select count(*)::int from peran_saya()) p'))[0]).toEqual({ o: 0, h: 0, t: null, p: 0 });

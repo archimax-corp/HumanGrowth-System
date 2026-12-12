@@ -1,9 +1,11 @@
 'use server';
 import { headers } from 'next/headers';
+import { after } from 'next/server';
 import { redirect } from 'next/navigation';
 import { GalatMasuk, tokenBaru, sidikToken } from '@/lib/auth';
+import { EMAIL } from '@/lib/bukti';
 import { pesanGalat, sebagaiPemilikDev } from '@/lib/db';
-import { auth, bukaSesiDev, bukaTenant, denganPlatform, denganSesi, ipKlien, masukDevBoleh, pasangToken, sesiWajib, token, tutupSesi } from '@/lib/sesi';
+import { auth, bukaSesiDev, bukaTenant, bukti, denganPlatform, denganSesi, ipKlien, masukDevBoleh, mulaiSesi, pasangToken, sesiWajib, token, tutupSesi } from '@/lib/sesi';
 import { revalidatePath } from 'next/cache';
 import { renderSVG } from 'uqr';
 
@@ -21,10 +23,30 @@ async function coba(fn: () => Promise<Balas | void>): Promise<Balas> {
 export async function masuk(_: Balas, f: FormData): Promise<Balas> {
   return coba(async () => {
     const t = await auth().masuk({ kode: teks(f, 'kode', 40), nama: teks(f, 'nama', 100), sandi: teks(f, 'sandi', 300), ip: await ipKlien(), agen: (await headers()).get('user-agent') ?? '' });
-    await pasangToken(t);
-    const s = (await auth().lihat(t))!;
-    if (s.jenis === 'TENANT') await bukaTenant(s);
-    redirect(s.wajib_ganti ? '/akun?ganti=1' : s.mfa_aktif ? '/masuk/mfa' : s.jenis === 'PLATFORM' ? '/akun?mfa=1' : '/');
+    redirect(await mulaiSesi(t));
+  });
+}
+const emailDari = (f: FormData) => {
+  const e = teks(f, 'email').trim().toLowerCase();
+  if (!EMAIL.test(e)) throw new GalatMasuk('Alamat email tidak benar.');
+  return e;
+};
+/** Jawabannya sama untuk email terdaftar dan tidak; pengiriman sesudah jawaban supaya lamanya pun tidak membocorkan. */
+export async function kirimKode(_: Balas, f: FormData): Promise<Balas> {
+  return coba(async () => {
+    const e = emailDari(f);
+    if (!(await bukti().cara()).email) throw new GalatMasuk('Kode lewat email belum tersedia. Hubungi HRD.');
+    if (await auth().emailMulai(e, await ipKlien(), true)) after(() => bukti().kirimKode(e).catch((x: Error) => console.error(x.message)));
+  });
+}
+export async function pakaiKode(_: Balas, f: FormData): Promise<Balas> {
+  return coba(async () => {
+    const email = emailDari(f), ip = await ipKlien(), kode = teks(f, 'otp', 20).replace(/\s/g, ''), lupa = teks(f, 'lupa') === '1';
+    await auth().emailMulai(email, ip, false);
+    if (!/^\d{6,10}$/.test(kode) || !(await bukti().kodeSah(email, kode))) throw new GalatMasuk('Kode salah atau kedaluwarsa. Minta kode baru bila perlu.');
+    const t = await auth().emailTerbukti({ email, kode: teks(f, 'kode', 40), cara: lupa ? 'LUPA' : 'EMAIL', ip, agen: (await headers()).get('user-agent') ?? '' });
+    if (lupa) return { ok: true, kode: t };
+    redirect(await mulaiSesi(t));
   });
 }
 export async function masukDev(f: FormData) {
@@ -72,11 +94,13 @@ export async function aktivasi(_: Balas, f: FormData): Promise<Balas> {
 }
 
 // ---------- Akun oleh HRD ----------
-export async function kelolaAkun(orang: string, aksi: 'buat' | 'reset' | 'aktif' | 'nonaktif' | 'buka' | 'pulih', isi: string): Promise<Balas> {
+export async function kelolaAkun(orang: string, aksi: 'buat' | 'email' | 'reset' | 'aktif' | 'nonaktif' | 'buka' | 'pulih', isi: string): Promise<Balas> {
   return coba(async () => {
     if (!UUID.test(orang)) throw new GalatMasuk('Orang tidak dikenal.');
+    if ((aksi === 'buat' || aksi === 'email') && isi.trim() && !EMAIL.test(isi.trim())) throw new GalatMasuk('Alamat email tidak benar.');
     const t = tokenBaru();
     await denganSesi(async (q) => {
+      if (aksi === 'email') await q('select ubah_email_akun($1,$2)', [orang, isi.slice(0, 200)]);
       if (aksi === 'buat') await q('select buat_akun($1,$2,$3)', [orang, isi.slice(0, 200), sidikToken(t)]);
       if (aksi === 'reset') await q('select reset_sandi($1,$2)', [orang, sidikToken(t)]);
       if (aksi === 'aktif' || aksi === 'nonaktif') await q('select ubah_status_akun($1,$2,$3)', [orang, aksi === 'aktif', isi.slice(0, 500)]);

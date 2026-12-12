@@ -95,7 +95,7 @@ Isi variabel di [.env.example](.env.example), jalankan migrasi di `supabase/migr
 Perlu **dua** proyek Supabase: utama dan kunci. Matikan Data API di keduanya. Siapkan dua berkas di folder ini (keduanya diabaikan git):
 
 - `.env.supabase`: `DATABASE_URL` pemilik proyek utama lewat Session pooler (port 5432).
-- `.env.vercel`: empat variabel di `.env.example`. `DATABASE_URL` memakai peran `aplikasi` lewat Transaction pooler (`postgres://aplikasi.<ref>:<sandi>@<host>:6543/postgres`); sandinya Anda tentukan sendiri. `KUNCI_DATABASE_URL` menunjuk proyek kunci.
+- `.env.vercel`: empat variabel wajib di `.env.example` (dua variabel Supabase Auth pilihan, lihat [Cara masuk](#cara-masuk)). `DATABASE_URL` memakai peran `aplikasi` lewat Transaction pooler (`postgres://aplikasi.<ref>:<sandi>@<host>:6543/postgres`); sandinya Anda tentukan sendiri. `KUNCI_DATABASE_URL` menunjuk proyek kunci.
 
 | Perintah | Guna |
 |---|---|
@@ -106,6 +106,25 @@ Perlu **dua** proyek Supabase: utama dan kunci. Matikan Data API di keduanya. Si
 | `npm run awan -- pulihkan <berkas>` | mengisi proyek Supabase baru yang masih kosong dari cadangan |
 
 Cadangan berisi data karyawan dan kunci data yang masih dibungkus `HR_KUNCI_INDUK`. Simpan kunci induk di tempat lain. Sambungan ke Supabase selalu memverifikasi sertifikat servernya.
+
+### Cara masuk
+
+| Cara | Kata sandi |
+|---|---|
+| Kode perusahaan + NIK, atau kode perusahaan + email | satu kata sandi yang sama, tersimpan di aplikasi ini |
+| Kode sekali pakai lewat email | tanpa kata sandi |
+| Google | kata sandi akun Google, di luar aplikasi ini |
+
+**Lupa kata sandi** mengirim kode ke email akun. Kata sandi barunya langsung berlaku untuk NIK dan email, dan semua sesi lama putus. Kata sandi akun Google tidak ikut berubah. MFA tetap diminta pada semua cara. Email akun diisi Admin HRD di halaman karyawan > Akun masuk; Google dan kode email hanya menerima email yang sudah terdaftar di sana. Super Admin hanya memakai nama pengguna dan kata sandi.
+
+Google, kode email, dan lupa kata sandi memakai Supabase Auth di proyek utama. Tombolnya hanya tampil bila penyedianya menyala di Supabase:
+
+1. Isi `NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, lalu deploy ulang.
+2. Authentication > URL Configuration: isi Site URL dengan alamat aplikasi, dan tambahkan `https://<alamat aplikasi>/masuk/google/selesai` ke Redirect URLs.
+3. **Google:** di Google Cloud Console buat OAuth client ID jenis Web application dengan Authorized redirect URI `https://<ref proyek utama>.supabase.co/auth/v1/callback`. Masukkan Client ID dan Client Secret di Supabase > Authentication > Sign In / Providers > Google. Keduanya tidak perlu ada di Vercel.
+4. **Kode email:** isi SMTP sendiri di Supabase (layanan bawaannya hanya mengirim ke anggota tim proyek). Lalu tulis `Kode Anda: {{ .Token }}` di templat **Magic link or OTP** dan **Confirm sign up**, hapus tautannya, dan setel Email OTP length ke 8. Sebelum SMTP siap, matikan penyedia Email supaya tombolnya tidak tampil; HRD tetap bisa menekan Reset kata sandi.
+
+Biarkan pendaftaran pengguna baru di Supabase menyala: pengguna di sana hanya bukti kepemilikan email dan tidak memberi akses apa pun.
 
 ## Uji
 
