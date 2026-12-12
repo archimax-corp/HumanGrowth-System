@@ -27,3 +27,23 @@ backup-karyawan*.json
 *.xlsx
 *.xls
 *.csv
+*.xlsm
+*.ods
+*.zip
+*.7z
+*.rar
+karyawan*.json
+pelamar*.json
+
+# kredensial Google
+client_secret*.json
+service-account*.json
+
+# tautan proyek dari CLI Vercel dan Supabase
+.vercel/
+supabase/.temp/
+supabase/.branches/
+
+# hasil uji dan setelan pribadi
+coverage/
+.claude/settings.local.json

@@ -102,6 +102,7 @@ end $$;
 -- Pemilik terpisah (pagar; yang dijamin adalah deteksi lewat segel, F9.3).
 grant audit_pemilik to current_user;
 grant usage on schema inti to audit_pemilik;
+grant create on schema audit to audit_pemilik; -- wajib bila pemasang bukan superuser (Supabase)
 grant execute on function inti.saya() to audit_pemilik;
 do $$ declare t text; begin
   foreach t in array array['log','segel','segel_anggota'] loop execute format('alter table audit.%I owner to audit_pemilik', t); end loop;
