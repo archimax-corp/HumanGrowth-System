@@ -1,0 +1,29 @@
+node_modules/
+.next/
+*.tsbuildinfo
+next-env.d.ts
+*.log
+.DS_Store
+Thumbs.db
+
+# rahasia: kata sandi, kunci, sertifikat
+.env*
+!.env.example
+.kunci/
+konfigurasi.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# basis data, cadangan, dan data sungguhan
+/data/
+.pgdata/
+cadangan/
+*.dump
+*.backup
+backup-karyawan*.json
+*.cadangan.json
+*.xlsx
+*.xls
+*.csv

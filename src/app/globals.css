@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme {
+  --color-hijau: #0b7a5e;
+  --color-biru: #1258b0;
+  --color-permukaan: #ffffff;
+  --color-permukaan-2: #f4f8f8;
+  --color-permukaan-3: #e9f2f3;
+  --color-teks: #0f1e26;
+  --color-teks-2: #44545c;
+  --color-garis: #6b7c85;
+  --color-garis-tipis: #d3dfe1;
+  --color-wadah-hijau: #ddf3ec;
+  --color-di-wadah-hijau: #05402f;
+  --color-wadah-biru: #e1ecfa;
+  --color-di-wadah-biru: #0a305f;
+  --color-galat: #b3261e;
+  --color-peringatan: #8a5300;
+  --color-grafik-1: #1258b0;
+  --color-grafik-2: #8a5300;
+  --color-grafik-3: #0b7a5e;
+  --font-sans: "Segoe UI Variable", "Segoe UI", Roboto, "Noto Sans", system-ui, sans-serif;
+  --shadow-1: 0 1px 2px rgb(15 30 38 / .1), 0 1px 3px 1px rgb(15 30 38 / .06);
+  --shadow-3: 0 4px 8px 3px rgb(15 30 38 / .1), 0 1px 3px rgb(15 30 38 / .14);
+}
+
+@layer base {
+  html { color-scheme: light; scrollbar-gutter: stable; }
+  body { background: var(--color-permukaan); color: var(--color-teks); font-family: var(--font-sans); line-height: 1.5; }
+  :focus-visible { outline: 2px solid var(--color-biru); outline-offset: 2px; }
+  ::selection { background: var(--color-wadah-biru); }
+  button, [role="menuitem"], select { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}
+
+@utility gradasi { background-image: linear-gradient(135deg, var(--color-hijau), var(--color-biru)); }
+
+/* Lapisan status Material: hover dan tekan, hanya opacity. */
+@utility lapis {
+  position: relative; overflow: hidden; isolation: isolate;
+  &::after { content: ""; position: absolute; inset: 0; background: currentColor; opacity: 0; transition: opacity .15s; pointer-events: none; }
+  &:hover::after { opacity: .08; }
+  &:active::after { opacity: .14; }
+  &:disabled::after { opacity: 0; }
+}
+
+.kartu { border: 1px solid var(--color-garis-tipis); border-radius: 1rem; background: var(--color-permukaan); }
+.isian { width: 100%; min-height: 3rem; border: 1px solid var(--color-garis); border-radius: .625rem; background: #fff; padding: .625rem .875rem; }
+.tombol { display: inline-flex; min-height: 3rem; align-items: center; justify-content: center; gap: .5rem; border-radius: 999px; padding: 0 1.5rem; font-weight: 600; }
+.tombol:disabled { opacity: .6; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

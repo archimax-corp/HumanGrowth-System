@@ -1,0 +1,109 @@
+# HumanResources System
+
+HRIS, HRMS, dan HCM multi-perusahaan untuk Indonesia. Data dan wewenang melekat pada **kursi jabatan**, bukan orang. Status: fase 0 (fondasi). Yang sudah bisa dipakai: data karyawan, struktur dan jabatan, hak per jabatan, persetujuan, impor, Manpower Plan, audit, cadangan. Absensi, cuti, payroll, dan dokumen belum ada.
+
+## Memakai di satu komputer
+
+Butuh Node.js 22 atau lebih baru. Tidak butuh Docker atau layanan luar. Di Windows cukup klik dua kali `mulai.cmd`. Di sistem lain:
+
+```
+npm install
+npm run pasang
+npm run jalan
+```
+
+`pasang` sekali saja; membuat basis data, kunci, dan Super Admin, lalu membangun aplikasi. `jalan` menyalakan semuanya di alamat yang dicetak (`http://localhost:3000`, atau port bebas berikutnya bila 3000 dipakai program lain) sampai Anda menekan Ctrl+C.
+
+Langkah pertama:
+
+1. Masuk sebagai Super Admin dengan akun awal yang dicetak `npm run pasang` dalam 24 jam, ganti kata sandi, aktifkan MFA.
+2. Tambah perusahaan. Isi Manajer HRD dan Direktur Utama. Bila akan mengimpor berkas karyawan, pakai NIK yang sama dengan di berkas supaya orangnya tidak ganda.
+3. Keduanya mengaktifkan akun dan MFA, lalu saling menyetujui fitur awal.
+4. Manajer HRD membuka **Karyawan, Impor**.
+
+| Perintah | Guna |
+|---|---|
+| `npm run cadangkan` | Mencadangkan sekarang dan menguji hasilnya. Otomatis sekali sehari selama aplikasi jalan. |
+| `npm run pulihkan -- <folder>` | Mengganti data dengan isi cadangan. Aplikasi harus mati. Data sebelumnya disimpan di samping. |
+| `npm run reset-admin` | Mengembalikan kata sandi Super Admin ke bawaan selama 24 jam. |
+
+Dua hal yang wajib dilakukan setelah memasang:
+
+- Salin `data/konfigurasi.json` ke tempat aman di luar komputer ini. Isinya kunci semua data sensitif; hilang berarti data itu tidak bisa dibaca lagi walau cadangannya ada.
+- Ubah `folderCadangan` di berkas itu ke disk lain. Cadangan di disk yang sama ikut hilang bila disknya rusak.
+
+Setelah memperbarui kode, jalankan `npm run pasang` lagi. Data tetap; skema dicadangkan dulu sebelum diubah.
+
+Aplikasi hanya mendengar di komputer itu sendiri. Untuk dipakai dari komputer lain, pasang proxy HTTPS di depannya (lihat Produksi).
+
+## Mengimpor karyawan
+
+Halaman **Karyawan, Impor** menerima dua bentuk berkas. Semua baris masuk, atau tidak satu pun.
+
+- **Templat Excel** (.xlsx), diunduh dari halaman itu.
+- **Cadangan karyawan Archimax** (.json). Langsung diperiksa begitu dipilih. Unit, kursi, garis atasan, hubungan kerja, data diri, dan data sensitif dibuat sekaligus. Seluruh kolom asli tiap orang disimpan terenkripsi di **Data asal impor** pada halaman orangnya. Orang yang sudah ada hanya dilengkapi bagian kosongnya, jadi berkas yang lebih baru aman diimpor lagi. Foto disalin lewat tombol terpisah karena butuh internet.
+
+Yang tidak ada di berkas Archimax dan ditebak: nama divisi dan jenis kontrak. Keduanya bisa diubah di pratinjau.
+
+## Manpower Plan
+
+Dasbor pemenuhan permintaan karyawan, daftar permintaan, dan jumlah pelamar per tahap seleksi.
+
+1. Super Admin menyalakan modul **REKRUTMEN** untuk perusahaan itu. Perusahaan baru hanya punya modul inti.
+2. Fitur awal memberi Manajer HRD hak mengelola dan Direktur Utama hak melihat. Jabatan lain diberi lewat **Fitur jabatan**, bisa dibatasi per unit.
+3. Riwayat lama dimasukkan di **Manpower, Impor** dari berkas Excel Manpower Plan Fulfillment. Unit tujuannya harus sudah ada di struktur.
+
+Berkas dibaca di browser. Yang dikirim hanya permintaan dan jumlah pelamar per tahap; nama, nomor HP, dan CV pelamar tidak ikut dan belum bisa disimpan di aplikasi ini. Mengimpor tahun yang sama lagi mengganti riwayat impor tahun itu, termasuk perubahan sesudahnya. Permintaan yang dibuat di aplikasi tidak tersentuh.
+
+## Mengembangkan
+
+```
+npm install
+npm run db
+```
+
+Biarkan terminal itu terbuka. Di terminal lain:
+
+```
+npm run dev
+```
+
+Buka `http://localhost:3000`. `npm run dev:contoh` menambah pilihan akun contoh tanpa kata sandi (hanya 127.0.0.1, ditolak di produksi).
+
+## Super Admin bawaan
+
+Nama pengguna dan kata sandi awal dicetak di terminal oleh `npm run pasang` atau `npm run admin`. Pilih **Masuk sebagai Super Admin** di halaman masuk.
+
+Kata sandi awal sama di semua pemasangan dan bisa dibaca di kode sumber, jadi siapa pun bisa mengetahuinya. Karena itu:
+
+- wajib diganti pada masuk pertama, lalu MFA wajib diaktifkan, sebelum panel terbuka;
+- di luar pengembangan lokal hanya berlaku 1 jam sejak `npm run admin` dijalankan (24 jam pada `npm run pasang`);
+- `npm run admin -- --reset` mengembalikannya bila terkunci (butuh akses basis data, mencabut MFA dan semua sesi).
+
+Super Admin mengatur perusahaan dan modul. Super Admin tidak bisa membaca data karyawan.
+
+## Produksi
+
+Isi variabel di [.env.example](.env.example), jalankan migrasi di `supabase/migrations` berurutan, lalu `npm run admin`. Jangan arahkan internet ke aplikasi sebelum kata sandi `Admin` diganti.
+
+- `HR_KUNCI_INDUK` membungkus semua kunci data. Hilang = data sensitif dan MFA tidak bisa dibaca lagi. Simpan di luar server dan di luar cadangan basis data.
+- `KUNCI_DATABASE_URL` harus basis data terpisah yang tidak ikut cadangan basis data utama.
+- Jalankan di belakang HTTPS dan proxy yang menulis `X-Forwarded-For`. Tanpa proxy, batas percobaan per IP bisa dipalsukan; kunci per akun tetap berlaku.
+
+## Uji
+
+```
+npm run check
+```
+
+Uji memakai PostgreSQL 17 asli. Uji impor 10.000 baris memakan beberapa menit.
+
+## Dokumen
+
+Mulai dari [docs/prd/README.md](docs/prd/README.md). Aturan ketenagakerjaan dan pajak berstatus `PERLU_CEK` sampai dicocokkan dengan naskah resmi; jangan dipakai sebagai nasihat hukum.
+
+## Lisensi
+
+Hak cipta © 2026 Hikimori Project.
+
+[AGPL-3.0](LICENSE). Siapa pun boleh memakai, mengubah, dan menjual layanan dengan kode ini. Yang menjalankan versi ubahan sebagai layanan jaringan wajib menawarkan kode sumber ubahannya kepada penggunanya (pasal 13). Isi `HR_SUMBER_URL` dengan alamat kode sumber; tautannya tampil di halaman masuk dan keamanan akun.
