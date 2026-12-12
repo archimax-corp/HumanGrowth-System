@@ -19,7 +19,8 @@
     "jalan": "node scripts/mandiri.mjs jalan",
     "cadangkan": "node scripts/mandiri.mjs cadangkan",
     "pulihkan": "node scripts/mandiri.mjs pulihkan",
-    "reset-admin": "node scripts/mandiri.mjs reset-admin"
+    "reset-admin": "node scripts/mandiri.mjs reset-admin",
+    "awan": "node scripts/awan.mjs"
   },
   "dependencies": {
     "embedded-postgres": "17.12.0-beta.19",

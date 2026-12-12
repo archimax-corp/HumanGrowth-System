@@ -13,8 +13,11 @@ export function FormArchimax({ berkas }: { berkas: File }) {
   const [balas, setBalas] = useState<BalasArchimax | null>(null), [atur, setAtur] = useState<Atur>({ entitas: null, divisi: {}, jenis: {}, beda: [], alasan: {} }), [sibuk, mulai] = useTransition(), sudah = useRef(false);
   const kirim = (mode: 'pratinjau' | 'jalan', a: Atur) => mulai(async () => {
     const f = new FormData();
-    f.set('berkas', berkas); f.set('mode', mode); f.set('atur', JSON.stringify(a));
-    try { setBalas(await imporJson(f)); } catch { setBalas({ ok: false, pesan: 'Sambungan terputus. Periksa riwayat impor sebelum mencoba lagi.' }); }
+    f.set('mode', mode); f.set('atur', JSON.stringify(a));
+    try {
+      f.set('berkas', new File([await new Response(berkas.stream().pipeThrough(new CompressionStream('gzip'))).blob()], berkas.name));
+      setBalas(await imporJson(f));
+    } catch { setBalas({ ok: false, pesan: 'Sambungan terputus. Periksa riwayat impor sebelum mencoba lagi.' }); }
   });
   // berkas langsung diperiksa begitu dipilih
   useEffect(() => { if (!sudah.current) { sudah.current = true; kirim('pratinjau', atur); } });

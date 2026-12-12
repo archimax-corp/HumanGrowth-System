@@ -4,16 +4,15 @@
 //   npm run cadangkan                  mencadangkan sekarang dan menguji hasilnya
 //   npm run pulihkan -- <folder>       mengganti data dengan isi cadangan (aplikasi harus mati)
 //   npm run reset-admin                mengembalikan Super Admin ke kata sandi bawaan selama 24 jam
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { promisify } from 'node:util';
 import pg from 'pg';
 import { siapkanAdmin } from './admin.mjs';
-import { cadangkan, cap, pangkas, ringkas, salin, ujiCadangan } from './cadangan.mjs';
+import { batasiFolder, cadangkan, cap, pangkas, ringkas, salin, ujiCadangan } from './cadangan.mjs';
 import { akar, buatDb, hentikan, migrasi, migrasiTertunda, nyalakan, url } from './pg.mjs';
 
 const DATA = path.resolve(process.env.HR_DATA ?? path.join(akar, 'data'));
@@ -33,8 +32,7 @@ async function buatKonfigurasi() {
   while (!(await portWebBebas(portWeb))) if (++portWeb > 3050) throw new Error('Port 3000 sampai 3050 dipakai semua.');
   const k = { portWeb, portKendali: 55431, portUtama: 55432, portKunci: 55433, sandiPg: acak(), sandiPgKunci: acak(), sandiAplikasi: acak(), kunciInduk: randomBytes(32).toString('base64'), folderCadangan: path.join(DATA, 'cadangan'), simpanCadangan: 14 };
   fs.writeFileSync(BERKAS, JSON.stringify(k, null, 2), { mode: 0o600, flag: 'wx' });
-  // Hanya pengguna Windows ini, SYSTEM, dan Administrators yang bisa membuka folder data.
-  if (process.platform === 'win32') await promisify(execFile)('icacls', [DATA, '/inheritance:r', '/grant:r', `${process.env.USERDOMAIN}\\${process.env.USERNAME}:(OI)(CI)F`, '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F']);
+  await batasiFolder(DATA);
   return k;
 }
 const portBebas = (port) => new Promise((r) => { const s = net.createServer().once('error', () => r(false)).once('listening', () => s.close(() => r(true))).listen(port, '127.0.0.1'); });

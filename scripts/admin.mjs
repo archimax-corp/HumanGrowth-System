@@ -5,9 +5,10 @@
 import { randomBytes, scryptSync } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import pg from 'pg';
+import { sambungan } from '../src/lib/basisdata.mjs';
 
 export async function siapkanAdmin(conn, { reset = false, batasJam = null } = {}) {
-  const c = new pg.Client(conn);
+  const c = new pg.Client(sambungan(conn));
   await c.connect();
   try {
     const ada = (await c.query(`select auth_user_id from auth_lokal.identitas where jenis = 'PLATFORM' and lower(nama_pengguna) = 'admin'`)).rows[0];

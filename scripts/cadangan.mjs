@@ -1,8 +1,11 @@
 // Cadangan fisik daring (pg_backup_start/stop): aplikasi tetap jalan. Setiap cadangan diuji dengan dinyalakan sungguhan.
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import pg from 'pg';
+import { sambungan } from '../src/lib/basisdata.mjs';
 import { hapusDir, hentikan, nyalakan, url } from './pg.mjs';
 
 const KOSONGKAN = new Set(['pg_wal', 'pg_replslot', 'pg_dynshmem', 'pg_notify', 'pg_serial', 'pg_snapshots', 'pg_stat_tmp', 'pg_subtrans']);
@@ -61,7 +64,7 @@ export async function ujiCadangan({ folder, sandi, port, periksa }) {
 }
 /** Ringkasan isi dan keutuhan segel audit. */
 export async function ringkas(conn) {
-  const c = new pg.Client(conn);
+  const c = new pg.Client(sambungan(conn));
   await c.connect();
   try {
     const [r] = (await c.query(`select (select count(*)::int from inti.tenant) tenant, (select count(*)::int from inti.orang) orang, (select count(*)::int from audit.log) audit, (select max(berkas) from migrasi.riwayat) migrasi,
@@ -72,5 +75,9 @@ export async function ringkas(conn) {
 export function pangkas(folder, simpan) {
   const semua = fs.readdirSync(folder).filter((x) => /^utama-\d{8}-\d{6}$/.test(x)).sort();
   for (const x of semua.slice(0, Math.max(0, semua.length - simpan))) hapusDir(path.join(folder, x));
+}
+/** Hanya pengguna Windows ini, SYSTEM, dan Administrators yang bisa membuka folder data. */
+export async function batasiFolder(dir) {
+  if (process.platform === 'win32') await promisify(execFile)('icacls', [dir, '/inheritance:r', '/grant:r', `${process.env.USERDOMAIN}\\${process.env.USERNAME}:(OI)(CI)F`, '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F']);
 }
 export const cap = (d = new Date()) => d.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);

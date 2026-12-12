@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, ra
 import fs from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
+import { SKEMA_KUNCI } from './basisdata.mjs';
 
 // Envelope (§4): DEK per orang × tujuan dibungkus KEK tenant. DEK terbungkus disimpan di database KUNCI terpisah, di luar cadangan basis data utama (F13.3).
 export type Tujuan = 'AUDIT' | 'SENSITIF' | 'KINERJA' | 'BIOMETRIK' | 'GAJI';
@@ -64,10 +65,7 @@ export class KunciMusnah extends Error { constructor() { super('Kunci data ini s
 export function brankas(pool: pg.Pool, kms: Kms) {
   const aad = (id: string, t: string, o: string, g: Tujuan) => `${id}|${t}|${o}|${g}`;
   let siap: Promise<unknown> | undefined;
-  const skema = () => (siap ??= pool.query(`create table if not exists kunci_orang (
-    kunci_id uuid primary key, tenant_id uuid not null, orang_id uuid not null, tujuan text not null, dibungkus bytea,
-    dibuat_pada timestamptz not null default now(), dimusnahkan_pada timestamptz, check ((dibungkus is null) = (dimusnahkan_pada is not null)));
-    create unique index if not exists kunci_hidup on kunci_orang (tenant_id, orang_id, tujuan) where dimusnahkan_pada is null`).catch((e) => { siap = undefined; throw e; }));
+  const skema = () => (siap ??= pool.query(SKEMA_KUNCI).catch((e) => { siap = undefined; throw e; }));
   async function hidup(t: string, o: string, g: Tujuan) {
     await skema();
     const cari = async () => (await pool.query('select kunci_id, dibungkus from kunci_orang where (tenant_id, orang_id, tujuan) = ($1,$2,$3) and dimusnahkan_pada is null', [t, o, g])).rows[0] as { kunci_id: string; dibungkus: Buffer } | undefined;

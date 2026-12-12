@@ -3,8 +3,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { brankasApp } from '@/lib/brankas';
 import { pesanGalat } from '@/lib/db';
-import { bacaArchimax } from '@/lib/archimax';
-import { baca, type Galat } from '@/lib/impor';
+import { bacaArchimax, bongkar } from '@/lib/archimax';
+import { baca, BATAS_BERKAS, type Galat } from '@/lib/impor';
 import { Batal, imporArchimax, unduhFoto, type Atur, type HasilArchimax } from '@/lib/impor-archimax';
 import { GalatIsian, JENIS } from '@/lib/sensitif';
 import { denganSesi } from '@/lib/sesi';
@@ -19,7 +19,7 @@ export async function impor(f: FormData): Promise<HasilImpor> {
   try {
     const berkas = f.get('berkas'), kering = f.get('mode') !== 'jalan';
     if (!(berkas instanceof File) || !berkas.size) throw new GalatIsian('Pilih berkas Excel dulu.');
-    if (berkas.size > 5 * 1024 * 1024) throw new GalatIsian('Berkas lebih dari 5 MB.');
+    if (berkas.size > BATAS_BERKAS) throw new GalatIsian('Berkas lebih dari 4 MB.');
     const alasan = JSON.parse(String(f.get('alasan') || '{}')) as Record<string, AlasanIsi>;
     const isi = Buffer.from(await berkas.arrayBuffer()), sidik = createHash('sha256').update(isi).digest('hex');
     // Wewenang dan laju diperiksa sebelum berkas dibongkar.
@@ -67,7 +67,7 @@ export async function imporJson(f: FormData): Promise<BalasArchimax> {
     if (!(berkas instanceof File) || !berkas.size) throw new GalatIsian('Pilih berkas dulu.');
     if (berkas.size > 5 * 1024 * 1024) throw new GalatIsian('Berkas lebih dari 5 MB.');
     const a = JSON.parse(String(f.get('atur') || '{}')) as Partial<Atur>, atur: Atur = { entitas: a.entitas ?? null, divisi: a.divisi ?? {}, jenis: a.jenis ?? {}, beda: a.beda ?? [], alasan: a.alasan ?? {} };
-    const isi = Buffer.from(await berkas.arrayBuffer()), sidik = createHash('sha256').update(isi).digest('hex');
+    const isi = bongkar(Buffer.from(await berkas.arrayBuffer())), sidik = createHash('sha256').update(isi).digest('hex');
     const { t, boleh, hari } = await denganSesi(async (q) => ({
       t: (await q<{ t: string }>('select tenant_saya() t'))[0]!.t, boleh: (await q<{ b: boolean }>('select catat_impor($1,$2,$3) b', [sidik, 0, !nyata]))[0]!.b,
       hari: (await q<{ h: string }>('select max(hari) h from hari_ini_entitas_saya()'))[0]!.h,

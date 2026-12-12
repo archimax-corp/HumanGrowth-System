@@ -18,7 +18,7 @@ export default async function Halaman() {
       <header>
         <Link href="/karyawan" className="inline-flex min-h-10 items-center text-sm text-biru underline-offset-2 hover:underline">Semua karyawan</Link>
         <h1 className="text-3xl font-semibold">Impor karyawan</h1>
-        <p className="mt-1 max-w-prose text-teks-2">Semua baris masuk, atau tidak satu pun. Maksimal 10.000 baris atau 5 MB sekali impor.</p>
+        <p className="mt-1 max-w-prose text-teks-2">Semua baris masuk, atau tidak satu pun. Maksimal 10.000 baris sekali impor: 4 MB untuk Excel, 5 MB untuk JSON.</p>
       </header>
       <FormImpor />
       {!!foto && foto.n + foto.gagal > 0 && <AmbilFoto menunggu={foto.n} gagal={foto.gagal} />}

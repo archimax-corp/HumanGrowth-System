@@ -1,5 +1,6 @@
 import 'server-only';
 import pg from 'pg';
+import { sambungan } from './basisdata.mjs';
 
 export type Klaim = { sub: string; session_id: string; aal: 'aal1' | 'aal2' };
 export type Kueri = <T = Record<string, unknown>>(sql: string, p?: unknown[]) => Promise<T[]>;
@@ -12,7 +13,7 @@ export function pool() {
   const url = process.env.DATABASE_URL ?? (process.env.NODE_ENV !== 'production' ? 'postgres://postgres:lokal@127.0.0.1:54320/hr' : undefined);
   if (!url) throw new Error('DATABASE_URL belum diisi');
   if (!global_._pool) {
-    global_._pool = new pg.Pool({ connectionString: url, max: 10, options: '-c search_path=inti,extensions -c statement_timeout=15000' });
+    global_._pool = new pg.Pool({ ...sambungan(url), max: 10, options: '-c search_path=inti,extensions -c statement_timeout=15000' });
     global_._pool.on('error', (e) => console.error('koneksi basis data putus', e.message)); // tanpa ini proses mati saat koneksi menganggur diputus
   }
   return global_._pool;

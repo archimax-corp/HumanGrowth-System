@@ -90,6 +90,23 @@ Isi variabel di [.env.example](.env.example), jalankan migrasi di `supabase/migr
 - `KUNCI_DATABASE_URL` harus basis data terpisah yang tidak ikut cadangan basis data utama.
 - Jalankan di belakang HTTPS dan proxy yang menulis `X-Forwarded-For`. Tanpa proxy, batas percobaan per IP bisa dipalsukan; kunci per akun tetap berlaku.
 
+### Supabase dan Vercel
+
+Perlu **dua** proyek Supabase: utama dan kunci. Matikan Data API di keduanya. Siapkan dua berkas di folder ini (keduanya diabaikan git):
+
+- `.env.supabase`: `DATABASE_URL` pemilik proyek utama lewat Session pooler (port 5432).
+- `.env.vercel`: empat variabel di `.env.example`. `DATABASE_URL` memakai peran `aplikasi` lewat Transaction pooler (`postgres://aplikasi.<ref>:<sandi>@<host>:6543/postgres`); sandinya Anda tentukan sendiri. `KUNCI_DATABASE_URL` menunjuk proyek kunci.
+
+| Perintah | Guna |
+|---|---|
+| `npm run awan -- pasang` | memasang skema, peran `aplikasi`, dan segel audit tiap 5 menit (pg_cron); aman diulang, jalankan lagi sebelum deploy yang membawa migrasi baru |
+| `npm run awan -- admin` | membuat Super Admin sesudah situs terbuka; langsung masuk dan ganti sandinya |
+| `npm run awan -- cadangkan` | mencadangkan ke `data/cadangan-supabase` dan mengujinya dengan pemulihan sungguhan di komputer ini |
+| `npm run awan -- jadwal` | mencadangkan otomatis tiap hari pukul 12.00 (Windows); hasilnya di `riwayat.log` |
+| `npm run awan -- pulihkan <berkas>` | mengisi proyek Supabase baru yang masih kosong dari cadangan |
+
+Cadangan berisi data karyawan dan kunci data yang masih dibungkus `HR_KUNCI_INDUK`. Simpan kunci induk di tempat lain. Sambungan ke Supabase selalu memverifikasi sertifikat servernya.
+
 ## Uji
 
 ```

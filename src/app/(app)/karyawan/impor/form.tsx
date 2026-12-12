@@ -7,7 +7,7 @@ import { FormArchimax } from './archimax';
 export function FormImpor() {
   const [berkas, setBerkas] = useState<File | null>(null), [seret, setSeret] = useState(false), [hasil, setHasil] = useState<HasilImpor | null>(null), [alasan, setAlasan] = useState<Record<string, AlasanIsi>>({}), [json, setJson] = useState(false), [sibuk, mulai] = useTransition();
   const masukan = useRef<HTMLInputElement>(null);
-  const pilih = (f: File | null | undefined) => { if (!f) return; setBerkas(f); setHasil(null); setJson(/\.json$/i.test(f.name)); setAlasan({}); };
+  const pilih = (f: File | null | undefined) => { if (!f) return; const j = /\.json$/i.test(f.name), mb = j ? 5 : 4, besar = f.size > mb * 1024 * 1024; setBerkas(besar ? null : f); setHasil(besar ? { ok: false, pesan: `Berkas lebih dari ${mb} MB. Pecah menjadi beberapa berkas.` } : null); setJson(j && !besar); setAlasan({}); };
   const jalan = (mode: 'pratinjau' | 'jalan') => mulai(async () => {
     const f = new FormData();
     f.set('berkas', berkas!); f.set('mode', mode); f.set('alasan', JSON.stringify(alasan));

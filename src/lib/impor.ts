@@ -2,7 +2,8 @@ import { strToU8, zipSync } from 'fflate';
 import { readSheet } from 'read-excel-file/node';
 import { GalatIsian, JENIS, periksa, type JenisSensitif } from './sensitif';
 
-export const BATAS_BERKAS = 5 * 1024 * 1024, BATAS_BARIS = 10_000;
+// Vercel menolak kiriman di atas 4,5 MB; .xlsx sudah terkompresi. 10.000 baris tetap muat.
+export const BATAS_BERKAS = 4 * 1024 * 1024, BATAS_BARIS = 10_000;
 const BATAS_ISI = 150 * 1024 * 1024, PENANDA = 'HR-IMPOR-KARYAWAN-1';
 
 type Tipe = 'teks' | 'tanggal' | 'bulat' | 'ya' | 'pilihan' | 'sensitif';
@@ -28,7 +29,7 @@ export type BarisImpor = { baris: number; nik: string; nama: string; entitas: st
 /** Menolak bom zip sebelum dibongkar: jumlah ukuran menurut direktori pusat, tanpa zip64. */
 export function periksaZip(b: Buffer) {
   const gagal = () => { throw new GalatIsian('Berkas bukan Excel (.xlsx) yang sah.'); };
-  if (b.length > BATAS_BERKAS) throw new GalatIsian('Berkas lebih dari 5 MB.');
+  if (b.length > BATAS_BERKAS) throw new GalatIsian('Berkas lebih dari 4 MB.');
   let e = b.length - 22;
   while (e >= 0 && e > b.length - 65_558 && b.readUInt32LE(e) !== 0x06054b50) e--;
   if (e < 0 || e + 22 > b.length || b.readUInt32LE(e) !== 0x06054b50) gagal();

@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sambungan } from '../src/lib/basisdata.mjs';
 
 export const akar = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dirMigrasi = path.join(akar, 'supabase', 'migrations');
@@ -43,17 +44,18 @@ async function riwayat(c) {
 }
 /** Migrasi yang belum dijalankan; dipakai untuk mencadangkan dulu sebelum mengubah skema. */
 export async function migrasiTertunda(conn) {
-  const c = new pg.Client(conn);
+  const c = new pg.Client(sambungan(conn));
   await c.connect();
   try { const sudah = await riwayat(c); return { tertunda: berkasMigrasi().filter((f) => !sudah.has(f)), kosong: sudah.size === 0 }; } finally { await c.end(); }
 }
-export async function migrasi(conn) {
-  const c = new pg.Client(conn);
+/** hanya: daftar berkas yang boleh dijalankan; pemulihan cadangan memasang skema persis seperti saat dicadangkan. */
+export async function migrasi(conn, hanya) {
+  const c = new pg.Client(sambungan(conn));
   await c.connect();
   try {
     const sudah = await riwayat(c);
     for (const f of berkasMigrasi()) {
-      if (sudah.has(f)) continue;
+      if (sudah.has(f) || (hanya && !hanya.includes(f))) continue;
       await c.query('begin');
       try {
         await c.query(fs.readFileSync(path.join(dirMigrasi, f), 'utf8'));

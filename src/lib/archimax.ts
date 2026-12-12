@@ -1,8 +1,14 @@
+import { gunzipSync } from 'node:zlib';
 import { GalatIsian } from './sensitif';
 import type { JenisSensitif } from './samar';
 
 /** Cadangan karyawan Archimax: {sumber, tabel:"employees", diekspor_pada, jumlah, kolom[], baris[]}. Nama divisi, cabang, dan PT tidak ada di berkas, hanya UUID. */
 export const BATAS_JSON = 5 * 1024 * 1024;
+/** Browser mengirim JSON dalam gzip: hosting seperti Vercel menolak kiriman di atas 4,5 MB. Berkas polos tetap diterima. */
+export function bongkar(b: Buffer): Buffer {
+  if (b[0] !== 0x1f || b[1] !== 0x8b) return b;
+  try { return gunzipSync(b, { maxOutputLength: BATAS_JSON }); } catch (e) { throw new GalatIsian((e as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE' ? 'Berkas lebih dari 5 MB.' : 'Berkas rusak. Pilih ulang berkasnya.'); }
+}
 type Mentah = Record<string, unknown>;
 export type Kelompok = 'KONTRAK' | 'TETAP' | 'DIREKSI';
 export type Orang = {
