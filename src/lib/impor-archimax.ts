@@ -153,7 +153,7 @@ export async function imporArchimax(q: Kueri, b: Berkas, atur: Atur, o: { sidik:
 }
 
 // ---------- Foto ----------
-const BATAS_FOTO = 5 * 1024 * 1024;
+const BATAS_FOTO = 4 * 1024 * 1024; // Vercel menolak jawaban di atas 4,5 MB
 export function tipeFoto(b: Buffer): string | null {
   if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
   if (b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
@@ -170,7 +170,7 @@ export async function unduhFoto(url: string, ambil: typeof fetch = fetch): Promi
   if (r.status >= 500 || r.status === 429) throw new Error(`server foto menjawab ${r.status}`); // sementara: dicoba lagi nanti
   if (!r.ok || !r.body) return { gagal: `server foto menjawab ${r.status}` };
   const potong: Buffer[] = []; let n = 0;
-  for await (const c of r.body as unknown as AsyncIterable<Uint8Array>) { n += c.length; if (n > BATAS_FOTO) return { gagal: 'foto lebih dari 5 MB' }; potong.push(Buffer.from(c)); }
+  for await (const c of r.body as unknown as AsyncIterable<Uint8Array>) { n += c.length; if (n > BATAS_FOTO) return { gagal: 'foto lebih dari 4 MB' }; potong.push(Buffer.from(c)); }
   const isi = Buffer.concat(potong), tipe = tipeFoto(isi);
   return tipe ? { isi, tipe } : { gagal: 'bukan JPEG, PNG, atau WebP' };
 }

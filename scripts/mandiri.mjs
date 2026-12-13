@@ -3,6 +3,7 @@
 //   npm run jalan                      menyalakan semuanya (Ctrl+C untuk berhenti)
 //   npm run cadangkan                  mencadangkan sekarang dan menguji hasilnya
 //   npm run pulihkan -- <folder>       mengganti data dengan isi cadangan (aplikasi harus mati)
+//   npm run pulihkan-akun -- <kode perusahaan> <NIK>   kode aktivasi baru bila ponsel MFA atau kata sandi hilang dan tidak ada orang kedua
 //   npm run reset-admin                mengembalikan Super Admin ke kata sandi bawaan selama 24 jam
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -11,7 +12,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import pg from 'pg';
-import { siapkanAdmin } from './admin.mjs';
+import { kabarPulih, pulihkanAkun, siapkanAdmin } from './admin.mjs';
 import { batasiFolder, cadangkan, cap, pangkas, ringkas, salin, ujiCadangan } from './cadangan.mjs';
 import { akar, buatDb, hentikan, migrasi, migrasiTertunda, nyalakan, url } from './pg.mjs';
 
@@ -94,7 +95,7 @@ export async function cadangkanSemua(k) {
 async function segelAudit(conn) {
   const c = new pg.Client(conn);
   await c.connect();
-  try { for (const { tenant_id } of (await c.query('select tenant_id from inti.tenant')).rows) await c.query('select audit.segel_batch($1)', [tenant_id]); } finally { await c.end(); }
+  try { for (const { tenant_id } of (await c.query('select tenant_id from inti.tenant')).rows) await c.query('select audit.segel_batch($1)', [tenant_id]); await c.query('select inti.tutup_akun_berhenti()'); } finally { await c.end(); }
 }
 export const lingkungan = (k) => ({
   ...process.env, NODE_ENV: 'production', HR_DEV_MASUK: '', DATABASE_URL: url(k.portUtama, 'hr', 'aplikasi', k.sandiAplikasi),
@@ -213,9 +214,14 @@ async function resetAdmin() {
   if (!hidup) await nyalakanSemua(k);
   try { log(`Super Admin "Admin" ${await siapkanAdmin(url(k.portUtama, 'hr', 'postgres', k.sandiPg), { reset: true, batasJam: 24 })}. Kata sandi Admin123 berlaku 24 jam dan wajib diganti.`); } finally { if (!hidup) await matikanSemua(); }
 }
+async function pulihkanAkunPerintah() {
+  const k = bacaKonfigurasi(), hidup = !(await ambilKunci(k));
+  if (!hidup) await nyalakanSemua(k);
+  try { console.log(kabarPulih(await pulihkanAkun(url(k.portUtama, 'hr', 'postgres', k.sandiPg), process.argv[3], process.argv[4]))); } finally { if (!hidup) await matikanSemua(); }
+}
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const perintah = { pasang, jalan, cadangkan: cadangkanPerintah, pulihkan: () => pulihkan(process.argv[3] && path.resolve(process.argv[3])), 'reset-admin': resetAdmin }[process.argv[2]];
-  if (!perintah) { console.error('Perintah: pasang | jalan | cadangkan | pulihkan <folder> | reset-admin'); process.exit(1); }
+  const perintah = { pasang, jalan, cadangkan: cadangkanPerintah, pulihkan: () => pulihkan(process.argv[3] && path.resolve(process.argv[3])), 'reset-admin': resetAdmin, 'pulihkan-akun': pulihkanAkunPerintah }[process.argv[2]];
+  if (!perintah) { console.error('Perintah: pasang | jalan | cadangkan | pulihkan <folder> | reset-admin | pulihkan-akun <kode> <NIK>'); process.exit(1); }
   perintah().then(() => {}, async (e) => { console.error('\nGAGAL:', e.message); if (process.argv[2] === 'jalan') await matikanSemua(); process.exit(1); });
 }

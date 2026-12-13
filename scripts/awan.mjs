@@ -2,6 +2,7 @@
 // Membaca .env.supabase (DATABASE_URL pemilik, Session pooler) dan .env.vercel (peran aplikasi dan basis data kunci).
 //   npm run awan -- pasang              skema, peran aplikasi, segel audit otomatis; aman diulang, juga untuk pembaruan skema
 //   npm run awan -- admin [--reset]     membuat Super Admin bawaan (berlaku 1 jam)
+//   npm run awan -- pulihkan-akun <kode perusahaan> <NIK>   kode aktivasi baru bila ponsel MFA atau kata sandi hilang dan tidak ada orang kedua
 //   npm run awan -- cadangkan           mencadangkan ke komputer ini, lalu menguji hasilnya
 //   npm run awan -- jadwal              mencadangkan otomatis tiap hari lewat Windows Task Scheduler
 //   npm run awan -- pulihkan <berkas>   mengisi proyek Supabase yang masih kosong dari cadangan
@@ -17,7 +18,7 @@ import { parseEnv, promisify } from 'node:util';
 import { createGunzip, createGzip } from 'node:zlib';
 import pg from 'pg';
 import { sambungan, SKEMA_KUNCI } from '../src/lib/basisdata.mjs';
-import { siapkanAdmin } from './admin.mjs';
+import { kabarPulih, pulihkanAkun, siapkanAdmin } from './admin.mjs';
 import { batasiFolder, cap, ringkas } from './cadangan.mjs';
 import { akar, buatDb, hapusDir, hentikan, migrasi, migrasiTertunda, nyalakan } from './pg.mjs';
 
@@ -42,6 +43,9 @@ export function bacaSetelan(folder = akar) {
   const url = (f, n, v) => {
     if (!v || /GANTI_|ISI_NANTI|\[YOUR|HOST_/.test(v)) throw new Error(`${n} di ${f} belum diisi.`);
     sambungan(v);
+    const u = new URL(v), port = n === 'DATABASE_URL' && f === '.env.supabase' ? '5432' : '6543';
+    // Vercel tidak punya IPv6 (host langsung db.<ref>), dan Session pooler habis oleh beberapa instans saja.
+    if (/\.supabase\.(co|com)$/i.test(u.hostname) && (!/\.pooler\./.test(u.hostname) || (u.port || '5432') !== port)) throw new Error(`${n} di ${f} harus memakai ${port === '6543' ? 'Transaction' : 'Session'} pooler (host ...pooler.supabase.com, port ${port}).`);
     return v;
   };
   const s = isi('.env.supabase'), v = isi('.env.vercel');
@@ -50,7 +54,7 @@ export function bacaSetelan(folder = akar) {
   if (ref(p) !== ref(a)) throw new Error('DATABASE_URL di .env.supabase dan .env.vercel menunjuk proyek yang berbeda.');
   if (ref(p) === ref(k)) throw new Error('KUNCI_DATABASE_URL harus proyek Supabase lain. Kunci di proyek yang sama ikut bocor atau hilang bersama datanya.');
   if (a.username.split('.')[0] !== 'aplikasi') throw new Error('DATABASE_URL di .env.vercel harus memakai peran "aplikasi", bukan pemilik basis data.');
-  return { pemilik, kunci, sandiAplikasi: decodeURIComponent(a.password) };
+  return { pemilik, kunci, aplikasi, sandiAplikasi: decodeURIComponent(a.password) };
 }
 
 /** Sandi dikirim sebagai sidik SCRAM, supaya teks aslinya tidak tercatat di log basis data. */
@@ -61,13 +65,16 @@ function scram(sandi) {
 /** Segel tiap 5 menit di dalam basis data; riwayat pekerjaannya dipangkas supaya tidak menumpuk. */
 export const PEKERJAAN = [
   ['hr-segel-audit', '*/5 * * * *', 'select audit.segel_batch(tenant_id) from inti.tenant'],
+  ['hr-tutup-akun-berhenti', '*/15 * * * *', 'select inti.tutup_akun_berhenti()'],
   ['hr-pangkas-cron', '17 18 * * *', `delete from cron.job_run_details where end_time < now() - interval '7 days'`],
 ];
-export async function siapkan({ pemilik, kunci, sandiAplikasi }) {
+export async function siapkan({ pemilik, kunci, aplikasi, sandiAplikasi }) {
   await migrasi(pemilik);
+  // Pooler Supabase menyimpan sidik sandi; menulis ulang sandi yang sama membuat login situs yang sedang jalan gagal sesaat.
+  const cocok = aplikasi ? await dengan(aplikasi, () => true).catch(() => false) : false;
   await dengan(pemilik, async (c) => {
     if (!(await c.query(`select 1 from pg_roles where rolname = 'aplikasi'`)).rowCount) await c.query('create role aplikasi login noinherit');
-    await c.query(`alter role aplikasi with login noinherit password ${c.escapeLiteral(scram(sandiAplikasi))}`);
+    if (!cocok) await c.query(`alter role aplikasi with login noinherit password ${c.escapeLiteral(scram(sandiAplikasi))}`);
     await c.query('grant authenticated, masuk to aplikasi');
     await c.query('alter role aplikasi set search_path = inti, extensions');
     await c.query(`alter role aplikasi set statement_timeout = '15s'`);
@@ -185,6 +192,7 @@ async function uji(utama, kunci) {
 /** Kunci hanya disimpan salinan TERAKHIR: kunci yang dimusnahkan ikut hilang dari cadangan (F13.3). */
 export async function cadangkanAwan({ pemilik, kunci }, folder) {
   for (const x of fs.readdirSync(folder)) if (/\.belum-selesai$|^kunci-baru/.test(x)) fs.rmSync(path.join(folder, x)); // sisa cadangan yang terputus
+  await dengan(pemilik, (c) => c.query('select audit.segel_batch(tenant_id) from inti.tenant')); // baris yang belum disegel sulit disegel sesudah pindah klaster
   const utama = path.join(folder, `utama-${cap()}.jsonl.gz`), baru = path.join(folder, 'kunci-baru.jsonl.gz');
   try {
     await simpan(pemilik, UTAMA, utama);
@@ -223,9 +231,10 @@ Register-ScheduledTask -TaskName 'HumanResources System - cadangan Supabase' -Ac
 async function pulihkan(berkas) {
   if (!berkas || !fs.existsSync(berkas)) throw new Error('Sebutkan berkas cadangan, misalnya: npm run awan -- pulihkan data\\cadangan-supabase\\utama-20261212-010000.jsonl.gz');
   const s = bacaSetelan(), kunci = path.join(path.dirname(berkas), 'kunci-terakhir.jsonl.gz');
-  await pulihkanUtama(s.pemilik, berkas);
   const kosong = await dengan(s.kunci, async (c) => { await c.query(SKEMA_KUNCI); return !(await c.query('select 1 from kunci_orang limit 1')).rowCount; });
-  if (kosong && fs.existsSync(kunci)) await pulihkanKunci(s.kunci, kunci); // basis data kunci yang masih berisi selalu lebih baru
+  if (kosong && !fs.existsSync(kunci)) throw new Error(`Basis data kunci kosong dan ${kunci} tidak ada. Tanpa itu data sensitif tidak bisa dibaca. Letakkan kunci-terakhir.jsonl.gz di folder yang sama, lalu ulangi.`);
+  if (kosong) await pulihkanKunci(s.kunci, kunci); // sebelum data utama, supaya perintah ini bisa diulang bila putus di tengah. Yang masih berisi selalu lebih baru.
+  await pulihkanUtama(s.pemilik, berkas);
   await siapkan(s);
   await dengan(s.pemilik, (c) => c.query('update auth_lokal.sesi set dicabut = true')); // sesi lama dari cadangan tidak boleh hidup lagi
   const r = await ringkas(s.pemilik);
@@ -236,8 +245,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const perintah = {
     pasang: async () => { await siapkan(bacaSetelan()); log('Skema, peran aplikasi, dan segel audit otomatis terpasang.'); },
     admin: async () => { log(`Super Admin "Admin" ${await siapkanAdmin(bacaSetelan().pemilik, { reset: process.argv.includes('--reset'), batasJam: 1 })}. Bila baru dibuat atau direset: kata sandi Admin123, berlaku 1 jam, wajib diganti.`); },
+    'pulihkan-akun': async () => console.log(kabarPulih(await pulihkanAkun(bacaSetelan().pemilik, process.argv[3], process.argv[4]))),
     cadangkan, jadwal, pulihkan: () => pulihkan(process.argv[3] && path.resolve(process.argv[3])),
   }[process.argv[2]];
-  if (!perintah) { console.error('Perintah: pasang | admin [--reset] | cadangkan | jadwal | pulihkan <berkas>'); process.exit(1); }
+  if (!perintah) { console.error('Perintah: pasang | admin [--reset] | pulihkan-akun <kode> <NIK> | cadangkan | jadwal | pulihkan <berkas>'); process.exit(1); }
   perintah().then(() => {}, (e) => { console.error('\nGAGAL:', e.message); process.exit(1); });
 }

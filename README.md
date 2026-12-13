@@ -26,6 +26,7 @@ Langkah pertama:
 | `npm run cadangkan` | Mencadangkan sekarang dan menguji hasilnya. Otomatis sekali sehari selama aplikasi jalan. |
 | `npm run pulihkan -- <folder>` | Mengganti data dengan isi cadangan. Aplikasi harus mati. Data sebelumnya disimpan di samping. |
 | `npm run reset-admin` | Mengembalikan kata sandi Super Admin ke bawaan selama 24 jam. |
+| `npm run pulihkan-akun -- <kode perusahaan> <NIK>` | Kode aktivasi baru bila ponsel MFA atau kata sandi hilang dan tidak ada orang kedua yang bisa memulihkan. Tercatat di audit. |
 
 Dua hal yang wajib dilakukan setelah memasang:
 
@@ -95,15 +96,20 @@ Isi variabel di [.env.example](.env.example), jalankan migrasi di `supabase/migr
 Perlu **dua** proyek Supabase: utama dan kunci. Matikan Data API di keduanya. Siapkan dua berkas di folder ini (keduanya diabaikan git):
 
 - `.env.supabase`: `DATABASE_URL` pemilik proyek utama lewat Session pooler (port 5432).
-- `.env.vercel`: empat variabel wajib di `.env.example` (dua variabel Supabase Auth pilihan, lihat [Cara masuk](#cara-masuk)). `DATABASE_URL` memakai peran `aplikasi` lewat Transaction pooler (`postgres://aplikasi.<ref>:<sandi>@<host>:6543/postgres`); sandinya Anda tentukan sendiri. `KUNCI_DATABASE_URL` menunjuk proyek kunci.
+- `.env.vercel`: empat variabel wajib di `.env.example` (dua variabel Supabase Auth pilihan, lihat [Cara masuk](#cara-masuk)). `DATABASE_URL` memakai peran `aplikasi` lewat Transaction pooler (`postgres://aplikasi.<ref>:<sandi>@<host>:6543/postgres`); sandinya Anda tentukan sendiri. `KUNCI_DATABASE_URL` menunjuk proyek kunci, juga lewat Transaction pooler port 6543.
+
+Buat kedua proyek di wilayah yang sama, lalu samakan `regions` di [vercel.json](vercel.json). Bawaannya `hnd1` (Tokyo, Supabase `ap-northeast-1`); untuk Singapura (`ap-southeast-1`) pakai `sin1`. Wilayah yang berjauhan membuat tiap halaman lambat beberapa detik.
+
+Proyek Supabase paket Free dijeda setelah sekitar 7 hari sepi, dan proyek kunci memang jarang dipanggil. Untuk data karyawan sungguhan pakai paket berbayar di keduanya.
 
 | Perintah | Guna |
 |---|---|
 | `npm run awan -- pasang` | memasang skema, peran `aplikasi`, dan segel audit tiap 5 menit (pg_cron); aman diulang, jalankan lagi sebelum deploy yang membawa migrasi baru |
 | `npm run awan -- admin` | membuat Super Admin sesudah situs terbuka; langsung masuk dan ganti sandinya |
+| `npm run awan -- pulihkan-akun <kode perusahaan> <NIK>` | kode aktivasi baru bila ponsel MFA atau kata sandi hilang dan tidak ada orang kedua yang bisa memulihkan |
 | `npm run awan -- cadangkan` | mencadangkan ke `data/cadangan-supabase` dan mengujinya dengan pemulihan sungguhan di komputer ini |
 | `npm run awan -- jadwal` | mencadangkan otomatis tiap hari pukul 12.00 (Windows); hasilnya di `riwayat.log` |
-| `npm run awan -- pulihkan <berkas>` | mengisi proyek Supabase baru yang masih kosong dari cadangan |
+| `npm run awan -- pulihkan <berkas>` | mengisi proyek Supabase baru yang masih kosong dari cadangan; `kunci-terakhir.jsonl.gz` harus ada di folder yang sama |
 
 Cadangan berisi data karyawan dan kunci data yang masih dibungkus `HR_KUNCI_INDUK`. Simpan kunci induk di tempat lain. Sambungan ke Supabase selalu memverifikasi sertifikat servernya.
 
@@ -122,9 +128,11 @@ Google, kode email, dan lupa kata sandi memakai Supabase Auth di proyek utama. T
 1. Isi `NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, lalu deploy ulang.
 2. Authentication > URL Configuration: isi Site URL dengan alamat aplikasi, dan tambahkan `https://<alamat aplikasi>/masuk/google/selesai` ke Redirect URLs.
 3. **Google:** di Google Cloud Console buat OAuth client ID jenis Web application dengan Authorized redirect URI `https://<ref proyek utama>.supabase.co/auth/v1/callback`. Masukkan Client ID dan Client Secret di Supabase > Authentication > Sign In / Providers > Google. Keduanya tidak perlu ada di Vercel.
-4. **Kode email:** isi SMTP sendiri di Supabase (layanan bawaannya hanya mengirim ke anggota tim proyek). Lalu tulis `Kode Anda: {{ .Token }}` di templat **Magic link or OTP** dan **Confirm sign up**, hapus tautannya, dan setel Email OTP length ke 8. Sebelum SMTP siap, matikan penyedia Email supaya tombolnya tidak tampil; HRD tetap bisa menekan Reset kata sandi.
+4. **Kode email:** isi SMTP sendiri di Supabase (layanan bawaannya hanya mengirim ke anggota tim proyek). Lalu tulis `Kode Anda: {{ .Token }}` di templat **Magic link or OTP** dan **Confirm sign up**, hapus tautannya, dan setel Email OTP length ke 8. Naikkan juga batas email per jam di Authentication > Rate Limits (bawaannya 30 untuk seluruh perusahaan). Sebelum SMTP siap, matikan penyedia Email supaya tombolnya tidak tampil; HRD tetap bisa menekan Reset kata sandi.
 
 Biarkan pendaftaran pengguna baru di Supabase menyala: pengguna di sana hanya bukti kepemilikan email dan tidak memberi akses apa pun.
+
+Akun karyawan yang semua hubungan kerjanya sudah berstatus berhenti dan tidak memegang kursi dinonaktifkan otomatis.
 
 ## Uji
 

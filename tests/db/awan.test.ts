@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 import pg from 'pg';
 import { beforeAll, expect, inject, it } from 'vitest';
 import { siapkanAdmin } from '../../scripts/admin.mjs';
-import { cadangkanAwan, pulihkanUtama, siapkan } from '../../scripts/awan.mjs';
+import { bacaSetelan, cadangkanAwan, pulihkanUtama, siapkan } from '../../scripts/awan.mjs';
 import { bongkar } from '@/lib/archimax';
 import { sambungan } from '@/lib/basisdata.mjs';
 import { brankas, kmsAplikasi } from '@/lib/kunci';
@@ -15,7 +15,7 @@ import { brankas, kmsAplikasi } from '@/lib/kunci';
 const acak = randomUUID().slice(0, 6), pemilik = `pemilik_${acak}`, nama = { u: `awan_u_${acak}`, k: `awan_k_${acak}`, p: `awan_p_${acak}`, r: `awan_r_${acak}` };
 const url = (db: string, u = 'postgres', s = 'lokal') => `postgres://${u}:${s}@127.0.0.1:${inject('port')}/${db}`;
 async function pakai<T>(u: string, fn: (c: pg.Client) => Promise<T>) { const c = new pg.Client(u); await c.connect(); try { return await fn(c); } finally { await c.end(); } }
-const setelan = () => ({ pemilik: url(nama.u, pemilik), kunci: url(nama.k, pemilik), sandiAplikasi: 'Sandi-Uji-1' });
+const setelan = () => ({ pemilik: url(nama.u, pemilik), kunci: url(nama.k, pemilik), aplikasi: url(nama.u, 'aplikasi', 'Sandi-Uji-1'), sandiAplikasi: 'Sandi-Uji-1' });
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hr-awan-')), tenant = randomUUID(), orang = randomUUID();
 
 beforeAll(async () => {
@@ -35,7 +35,9 @@ beforeAll(async () => {
 it('memasang skema, peran aplikasi, dan segel otomatis; aman diulang', async () => {
   const s = setelan();
   await siapkan(s);
+  const sidik = () => pakai(url(nama.u), async (c) => (await c.query(`select rolpassword p from pg_authid where rolname = 'aplikasi'`)).rows[0].p), awal = await sidik();
   await siapkan(s);
+  expect(await sidik()).toBe(awal); // sandi yang sama tidak ditulis ulang
   await pakai(url(nama.u, 'aplikasi', s.sandiAplikasi), async (c) => {
     expect((await c.query('show search_path')).rows[0].search_path).toBe('inti, extensions');
     for (const r of ['authenticated', 'masuk']) await c.query(`begin; set local role ${r}; commit`);
@@ -58,6 +60,7 @@ it('segel terjadwal jalan, cadangan teruji, pemulihan mengembalikan semua isi, u
     await c.query('insert into inti.tenant (tenant_id, kode, nama) values ($1, $2, $3)', [tenant, 'uji', 'Uji "kutip", \\ dan\nbaris']);
     const kerja = (await c.query(`select p from cron.kerja where n = 'hr-segel-audit'`)).rows;
     expect(kerja).toHaveLength(1);
+    await c.query((await c.query(`select p from cron.kerja where n = 'hr-tutup-akun-berhenti'`)).rows[0].p);
     await c.query(kerja[0].p); // persis perintah yang dijalankan pg_cron, oleh pemilik yang bukan superuser
     expect((await c.query('select count(*)::int n from audit.segel')).rows[0].n).toBeGreaterThan(0);
   });
@@ -86,6 +89,16 @@ it('segel terjadwal jalan, cadangan teruji, pemulihan mengembalikan semua isi, u
   await expect(pulihkanUtama(url(nama.r, pemilik), rusak)).rejects.toThrow();
   expect(await pakai(url(nama.r), async (c) => (await c.query('select count(*)::int n from inti.tenant')).rows[0].n)).toBe(0);
 }, 240_000);
+
+it('setelan menolak pooler yang salah untuk Vercel', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'hr-setelan-')), h = 'aws-0-x.pooler.supabase.com';
+  const baca = (p: string, a: string, k: string) => { fs.writeFileSync(path.join(d, '.env.supabase'), `DATABASE_URL=${p}`); fs.writeFileSync(path.join(d, '.env.vercel'), `DATABASE_URL=${a}\nKUNCI_DATABASE_URL=${k}`); return bacaSetelan(d); };
+  const p = `postgres://postgres.satu:s@${h}:5432/postgres`, a = `postgres://aplikasi.satu:s%40@${h}:6543/postgres`, k = `postgres://postgres.dua:s@${h}:6543/postgres`;
+  expect(baca(p, a, k).sandiAplikasi).toBe('s@');
+  expect(() => baca(p, a, k.replace('6543', '5432'))).toThrow('KUNCI_DATABASE_URL di .env.vercel harus memakai Transaction pooler');
+  expect(() => baca(p, a, 'postgres://postgres:s@db.dua.supabase.co:5432/postgres')).toThrow('Transaction pooler');
+  expect(() => baca(p.replace('5432', '6543'), a, k)).toThrow('Session pooler');
+});
 
 it('TLS Supabase selalu diverifikasi; host lain tidak diubah', () => {
   const c = sambungan('postgres://aplikasi.abc:a%40b@aws-0-x.pooler.supabase.com:6543/postgres?uselibpqcompat=true&sslmode=require');

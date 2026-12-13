@@ -55,7 +55,7 @@ export function buatAuth(pool: pg.Pool, kms: Kms) {
       if (salah) throw new GalatMasuk(salah);
       if (lama === baru) throw new GalatMasuk('Kata sandi baru harus berbeda.');
       const [r] = await jalan((q) => q<{ s: string | null }>('select auth_lokal.sandi_saya($1) s', [sidikToken(token)]));
-      if (!(await cocokSandi(lama, r!.s))) throw new GalatMasuk('Kata sandi lama salah, atau akun terkunci sementara.');
+      if (!(await cocokSandi(lama, r!.s))) throw new GalatMasuk('Kata sandi lama salah, atau akun terkunci sementara. Belum pernah membuat kata sandi? Keluar, lalu pakai Lupa kata sandi.');
       const t = tokenBaru(), h = await hashSandi(baru);
       await jalan((q) => q('select auth_lokal.ganti_sandi($1,$2,$3,$4)', [sidikToken(token), r!.s, h, sidikToken(t)]));
       return t;

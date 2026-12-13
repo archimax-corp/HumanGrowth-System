@@ -89,7 +89,8 @@ function TombolAksi({ label, kursi, onClick }: { label: string; kursi: Simpul; o
 function Formulir({ dlg, orang, hari, tutup }: { dlg: Dlg; orang: Orang[]; hari: string; tutup: () => void }) {
   const [hasil, kirim, sibuk] = useActionState<Hasil | null, FormData>(aksiJabatan, null);
   const { aksi, kursi } = dlg, selesai = hasil?.ok && !hasil.pratinjau;
-  const pilihan = aksi === 'COPOT' ? kursi.pemangku.map((p) => ({ id: p.orang_id, nama: p.nama ?? 'Pemangku', nik: p.jenis })) : orang;
+  const [cari, setCari] = useState(''), kata = cari.trim().toLowerCase();
+  const pilihan = aksi === 'COPOT' ? kursi.pemangku.map((p) => ({ id: p.orang_id, nama: p.nama ?? 'Pemangku', nik: p.jenis })) : orang.filter((o) => `${o.nama} ${o.nik}`.toLowerCase().includes(kata));
   return (
     <Dialog.Root open onOpenChange={(b) => !b && tutup()}>
       <Dialog.Portal>
@@ -100,8 +101,9 @@ function Formulir({ dlg, orang, hari, tutup }: { dlg: Dlg; orang: Orang[]; hari:
           {/* onSubmit, bukan action: React mengosongkan isian setelah action, sehingga pratinjau menghapus pilihan. */}
           <form method="post" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter); startTransition(() => kirim(f)); }} className="mt-5 grid gap-4">
             <input type="hidden" name="kunci" value={dlg.kunci} /><input type="hidden" name="aksi" value={aksi} /><input type="hidden" name="kursi" value={kursi.id} />
-            <label className="grid gap-1 text-sm font-medium">Orang
-              <select name="orang" required defaultValue={pilihan.length === 1 ? pilihan[0]!.id : ''} disabled={selesai} className="isian text-base font-normal">
+            {aksi !== 'COPOT' && orang.length > 20 && <label className="grid gap-1 text-sm font-medium">Cari nama atau NIK<input type="search" value={cari} onChange={(e) => setCari(e.target.value)} disabled={selesai} className="isian text-base font-normal" /></label>}
+            <label className="grid gap-1 text-sm font-medium">Orang{kata && ` (${pilihan.length} cocok)`}
+              <select key={kata} name="orang" required defaultValue={pilihan.length === 1 ? pilihan[0]!.id : ''} disabled={selesai} className="isian text-base font-normal">
                 <option value="" disabled>Pilih orang</option>
                 {pilihan.map((o) => <option key={o.id} value={o.id}>{o.nama} ({o.nik})</option>)}
               </select>

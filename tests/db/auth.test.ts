@@ -7,7 +7,7 @@ import { buatAuth, sidikToken, tokenBaru, type Auth } from '@/lib/auth';
 import { kmsLokal } from '@/lib/kunci';
 import { cocokSandi, hashSandi, periksaSandi } from '@/lib/sandi';
 import * as totp from '@/lib/totp';
-import { siapkanAdmin } from '../../scripts/admin.mjs';
+import { pulihkanAkun, siapkanAdmin } from '../../scripts/admin.mjs';
 import { dbBaru, kode, masuk, sebagai, tenantContoh, type Contoh, type Pengguna } from './bantu';
 
 let db: Awaited<ReturnType<typeof dbBaru>>, A: Contoh, auth: Auth, pool: pg.Pool;
@@ -93,6 +93,40 @@ describe('aktivasi dan login', () => {
   it('batas per IP', async () => {
     for (let i = 0; i < 100; i++) await db.c.query(`insert into auth_lokal.upaya(ip) values ('10.9.9.9')`);
     expect(await galat(login('x', S, 'a-auth', '10.9.9.9'))).toContain('jaringan');
+  });
+  it('masuk yang berhasil tidak menghabiskan batas jaringan; yang gagal tetap dihitung', async () => {
+    const x = await akunBaru('Kantor Ramai', 'ramai@contoh.test'), ip = '10.8.8.8', n = async () => (await baris('select count(*)::int n from auth_lokal.upaya where ip=$1', [ip]))[0].n;
+    await auth.aktivasi(x.t, S);
+    for (let i = 0; i < 3; i++) await login(x.nik, S, 'a-auth', ip);
+    await auth.emailMulai('ramai@contoh.test', ip, true); await auth.emailMulai('ramai@contoh.test', ip, false);
+    await auth.emailTerbukti({ email: 'ramai@contoh.test', kode: '', cara: 'EMAIL', ip, agen: 'uji' });
+    expect(await n()).toBe(0);
+    await galat(login(x.nik, 'salah-sekali-1', 'a-auth', ip));
+    expect(await n()).toBe(1);
+  });
+  it('akun mantan karyawan ditutup sendiri; yang masih bekerja, masih berkursi, atau punya kontrak berikutnya tidak', async () => {
+    const orang = await Promise.all(['Berhenti', 'Aktif', 'Berkursi', 'Kembali'].map((n) => A.orang(n, false))), t: string[] = [];
+    for (const o of orang) { t.push(tokenBaru()); await sebagai(db.url, A.hrdO, (q) => q('select buat_akun($1,$2,$3)', [o.orang, '', sidikToken(t.at(-1)!)])); }
+    await A.lantik(await A.kursi('BRKRS', A.toko, A.kMgr), orang[2]!.orang);
+    const [{ e, h }] = await baris('select entitas_id e, hari_entitas(tenant_id, entitas_id)::text h from perusahaan where tenant_id=$1', [A.t]);
+    const hub = async (o: string, status: string, rentang: string) => {
+      const [{ i }] = await baris(`insert into hubungan_kerja (tenant_id, orang_id, entitas_id, mulai) values ($1,$2,$3,lower($4::daterange)) returning hubungan_kerja_id i`, [A.t, o, e, rentang]);
+      await db.c.query(`insert into hubungan_kerja_versi (tenant_id, hubungan_kerja_id, orang_id, entitas_id, berlaku, jenis_dasar, status, alasan_berhenti, paket) values ($1,$2,$3,$4,$5,'PKWTT',$6,$7,'{}')`, [A.t, i, o, e, rentang, status, status === 'BERHENTI' ? 'RESIGN' : null]);
+    };
+    const [{ besok }] = await baris(`select ($1::date + 30)::text besok`, [h]);
+    for (const i of [0, 2, 3]) await hub(orang[i]!.orang, 'BERHENTI', `[${h},)`);
+    await hub(orang[1]!.orang, 'AKTIF', `[${h},)`); await hub(orang[3]!.orang, 'CALON', `[${besok},)`);
+    await auth.aktivasi(t[0]!, S);
+    const nik = (await baris('select nik_karyawan n from orang where orang_id=$1', [orang[0]!.orang]))[0].n, sesi = await login(nik, S);
+    expect((await baris('select tutup_akun_berhenti() n'))[0].n).toBe(1);
+    expect((await baris('select tutup_akun_berhenti() n'))[0].n).toBe(0);
+    expect(await Promise.all(orang.map(async (o) => (await baris('select status s from akun where orang_id=$1', [o.orang]))[0].s))).toEqual(['NONAKTIF', 'AKTIF', 'AKTIF', 'AKTIF']);
+    expect(await auth.lihat(sesi)).toBeNull();
+    expect(await galat(login(nik, S))).not.toBe('OK');
+  });
+  it('email akun tidak tersalin ke log audit', async () => {
+    await akunBaru('Samar', 'samar-audit@contoh.test');
+    expect(JSON.stringify(await baris('select * from audit.log'))).not.toContain('samar-audit@');
   });
   it('sesi: keluar, menganggur 30 menit, batas 12 jam, akun dinonaktifkan', async () => {
     const x = await akunBaru('Sesi');
@@ -295,6 +329,18 @@ describe('Super Admin bawaan dan platform', () => {
     const siap = async (t: string, nik: string) => { await auth.aktivasi(t, S); const a = await auth.masuk({ kode: 'baru-jaya', nama: nik, sandi: S, ip: '10.1.1.1', agen: '' }); const m = (await daftarMfa(a)).token; await kueri(m, `select masuk_tenant('baru-jaya')`); return m; };
     const h = await siap(hrd, 'H1'), orang = (await baris(`select orang_id o from orang where tenant_id=$1 and nik_karyawan='H1'`, [tenant]))[0].o;
     expect(await kode(plat(token, 'select platform.undang_ulang($1,$2,$3)', [tenant, orang, sidikToken(tokenBaru())]))).toBe('23514');
+    // HRD tidak boleh mengambil alih akun Direktur untuk menyetujui dirinya sendiri; Super Admin yang menerbitkan ulang, juga sesudah aktivasi tanpa MFA
+    const od = (await baris(`select orang_id o from orang where tenant_id=$1 and nik_karyawan='D1'`, [tenant]))[0].o, khrd = (await baris(`select kursi_id k from kursi where tenant_id=$1 and kode='HRD-01'`, [tenant]))[0].k;
+    await kueri(h, 'select pilih_kursi_aktif($1)', [khrd]);
+    expect(await galat(kueri(h, 'select reset_sandi($1,$2)', [od, sidikToken(tokenBaru())]))).toContain('Super Admin');
+    expect(await galat(kueri(h, `select ubah_email_akun($1,'milik-hrd@contoh.test')`, [od]))).toContain('Super Admin');
+    await auth.aktivasi(dir, S); dir = tokenBaru();
+    await plat(token, 'select platform.undang_ulang($1,$2,$3)', [tenant, od, sidikToken(dir)]);
+    // lewat 14 hari: macet, lalu diperpanjang
+    await db.c.query(`update wizard_tenant set kedaluwarsa = now() - interval '1 day' where tenant_id=$1`, [tenant]);
+    expect(await kode(kueri(h, 'select wizard_setujui()'))).toBe('42501');
+    expect(await kode(kueri(h, 'select platform.perpanjang_wizard($1)', [tenant]))).toBe('42501');
+    await plat(token, 'select platform.perpanjang_wizard($1)', [tenant]);
     expect((await kueri(h, 'select wizard_setujui() w'))[0].w).toBe(false);
     const d = await siap(dir, 'D1');
     expect((await kueri(d, 'select wizard_setujui() w'))[0].w).toBe(true);
@@ -302,6 +348,15 @@ describe('Super Admin bawaan dan platform', () => {
     await kueri(h, 'select pilih_kursi_aktif($1)', [kh]);
     expect((await kueri(h, `select kode_fitur k from fitur_khusus_saya('WEB') order by 1`)).map((x) => x.k)).toEqual(['DATA.VERIFIKASI_PERUBAHAN', 'FITUR_KURSI.USUL', 'IMPOR.JALANKAN', 'JABATAN.LANTIK']);
     expect((await plat(token, 'select wizard, undangan from platform.daftar_tenant() where tenant_id=$1', [tenant]))[0]).toEqual({ wizard: 'SELESAI', undangan: null });
+  });
+  it('pemilik basis data memulihkan akun tanpa orang kedua; sesi dan MFA lama mati; tercatat', async () => {
+    expect(await galat(pulihkanAkun(db.url, 'baru-jaya', 'TIDAKADA'))).toContain('tidak ditemukan');
+    const r = await pulihkanAkun(db.url, 'Baru-Jaya', 'h1');
+    expect(r.nama).toBe('Hesti');
+    await auth.aktivasi(r.token, S2);
+    expect(await auth.lihat(await login('H1', S2, 'baru-jaya'))).toMatchObject({ mfa_aktif: false, aal: 'aal1' });
+    expect((await baris(`select count(*)::int n from audit.log where tenant_id=$1 and aksi='PULIH_PEMILIK'`, [tenant]))[0].n).toBe(1);
+    expect(await kode(plat(token, 'select platform.perpanjang_wizard($1)', [tenant]))).toBe('23514');
   });
   it('sandi bawaan di luar pengembangan mati sesudah batasnya; reset mencabut sesi', async () => {
     expect(await siapkanAdmin(db.url, { reset: true, batasJam: 1 })).toBe('direset');

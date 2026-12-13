@@ -1,4 +1,5 @@
 import 'server-only';
+import { attachDatabasePool } from '@vercel/functions/db-connections';
 import pg from 'pg';
 import { sambungan } from './basisdata.mjs';
 
@@ -8,15 +9,22 @@ export type Kueri = <T = Record<string, unknown>>(sql: string, p?: unknown[]) =>
 // Tanggal bisnis tetap teks YYYY-MM-DD agar tidak bergeser zona.
 pg.types.setTypeParser(1082, (v) => v);
 
+/** Semua pool dibuat di sini. Di Vercel koneksi menganggur ditutup sebelum instansnya dibekukan; di tempat lain attachDatabasePool tidak berbuat apa-apa. */
+export function buatPool(setelan: pg.PoolConfig, nama: string) {
+  const p = new pg.Pool({ idleTimeoutMillis: 5000, connectionTimeoutMillis: 10_000, ...setelan });
+  const catat = (e: Error) => console.error(`koneksi ${nama} putus`, e.message);
+  p.on('error', catat); // koneksi menganggur
+  p.on('connect', (c) => c.on('error', catat)); // koneksi yang sedang dipakai; tanpa pendengar ini seluruh proses mati
+  attachDatabasePool(p);
+  return p;
+}
+
 const global_ = globalThis as unknown as { _pool?: pg.Pool };
 export function pool() {
   const url = process.env.DATABASE_URL ?? (process.env.NODE_ENV !== 'production' ? 'postgres://postgres:lokal@127.0.0.1:54320/hr' : undefined);
   if (!url) throw new Error('DATABASE_URL belum diisi');
-  if (!global_._pool) {
-    global_._pool = new pg.Pool({ ...sambungan(url), max: 10, options: '-c search_path=inti,extensions -c statement_timeout=15000' });
-    global_._pool.on('error', (e) => console.error('koneksi basis data putus', e.message)); // tanpa ini proses mati saat koneksi menganggur diputus
-  }
-  return global_._pool;
+  // 5 per instans: pooler Supabase terkecil menerima 200 klien untuk semua instans Vercel bersama.
+  return (global_._pool ??= buatPool({ ...sambungan(url), max: process.env.VERCEL ? 5 : 10, options: '-c search_path=inti,extensions -c statement_timeout=15000' }, 'basis data'));
 }
 
 /** Satu transaksi sebagai peran `authenticated` dengan claim pengguna; RLS berlaku penuh. */

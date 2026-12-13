@@ -19,7 +19,7 @@ export default async function Halaman() {
       join unit_organisasi_versi u on u.unit_id = v.unit_id and u.dicatat_sampai = 'infinity'
       join hari_ini_entitas_saya() h on h.entitas_id = u.entitas_id and v.berlaku @> h.hari and u.berlaku @> h.hari
       order by k.nama`),
-    orang: bolehLantik ? await q<{ id: string; nama: string; nik: string }>('select orang_id id, nama, nik_karyawan nik from orang where orang_id <> orang_saya() order by nama limit 500') : [],
+    orang: bolehLantik ? await q<{ id: string; nama: string; nik: string }>('select orang_id id, nama, nik_karyawan nik from orang where orang_id <> orang_saya() order by nama') : [],
     hari: (await q<{ hari: string }>('select max(hari) hari from hari_ini_entitas_saya()'))[0]!.hari,
   }));
   return (

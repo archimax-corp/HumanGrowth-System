@@ -133,6 +133,9 @@ export async function buatTenant(_: Balas & { undangan?: { nama: string; kode: s
 export async function undangUlang(tenant: string, orang: string): Promise<Balas> {
   return coba(async () => { const t = tokenBaru(); await denganPlatform((q) => q('select platform.undang_ulang($1,$2,$3)', [tenant, orang, sidikToken(t)])); return { ok: true, kode: t }; });
 }
+export async function perpanjangWizard(tenant: string): Promise<Balas> {
+  return coba(async () => { if (!UUID.test(tenant)) return; await denganPlatform((q) => q('select platform.perpanjang_wizard($1)', [tenant])); revalidatePath('/platform'); });
+}
 export async function aturModul(tenant: string, modul: string, aktif: boolean): Promise<Balas> {
   return coba(async () => { await denganPlatform((q) => q('select platform.atur_modul($1,$2,$3)', [tenant, modul, aktif])); revalidatePath('/platform'); });
 }
