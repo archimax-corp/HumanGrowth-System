@@ -12,7 +12,7 @@ import { renderSVG } from 'uqr';
 export type Balas = { pesan?: string; ok?: boolean; kode?: string; rahasia?: string; qr?: string };
 const teks = (f: FormData, n: string, maks = 200) => String(f.get(n) ?? '').slice(0, maks);
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-async function coba(fn: () => Promise<Balas | void>): Promise<Balas> {
+async function coba<B extends Balas>(fn: () => Promise<B | void>): Promise<B | Balas> {
   try { return (await fn()) ?? { ok: true }; } catch (e) {
     const x = e as { digest?: string; code?: string };
     if (x.digest?.startsWith('NEXT_REDIRECT')) throw e;
@@ -119,16 +119,19 @@ export async function setujuiWizard(): Promise<Balas> {
 }
 
 // ---------- Panel Super Admin ----------
-export async function buatTenant(_: Balas & { undangan?: { nama: string; kode: string }[] }, f: FormData): Promise<Balas & { undangan?: { nama: string; kode: string }[] }> {
+type BalasTenant = Balas & { perusahaan?: { nama: string; kode: string }; undangan?: { nama: string; kode: string }[] };
+export async function buatTenant(_: BalasTenant, f: FormData): Promise<BalasTenant> {
   const s = (n: string) => teks(f, n).trim(), th = tokenBaru(), td = tokenBaru();
-  const r = await coba(async () => {
-    const p = { kode: s('kode').toLowerCase(), nama: s('nama'), kontak: s('kontak'), perusahaan: s('perusahaan'), hrd: { nama: s('hrd_nama'), nik: s('hrd_nik'), email: s('hrd_email') }, direksi: { nama: s('dir_nama'), nik: s('dir_nik'), email: s('dir_email') } };
-    if (!/^[a-z0-9-]{3,32}$/.test(p.kode)) throw new GalatMasuk('Kode perusahaan: 3–32 huruf kecil, angka, atau tanda hubung.');
+  return coba(async () => {
+    const p = { nama: s('nama'), kontak: s('kontak'), perusahaan: s('perusahaan'), hrd: { nama: s('hrd_nama'), nik: s('hrd_nik'), email: s('hrd_email') }, direksi: { nama: s('dir_nama'), nik: s('dir_nik'), email: s('dir_email') } };
     if (![p.nama, p.perusahaan, p.hrd.nama, p.hrd.nik, p.direksi.nama, p.direksi.nik].every(Boolean)) throw new GalatMasuk('Isian belum lengkap.');
-    await denganPlatform((q) => q('select platform.buat_tenant($1,$2,$3)', [JSON.stringify(p), sidikToken(th), sidikToken(td)]));
+    const kode = await denganPlatform(async (q) => {
+      const [t] = await q<{ id: string }>('select platform.buat_tenant($1,$2,$3) id', [JSON.stringify(p), sidikToken(th), sidikToken(td)]);
+      return (await q<{ kode: string }>('select kode from platform.daftar_tenant() where tenant_id = $1', [t!.id]))[0]!.kode;
+    });
     revalidatePath('/platform');
+    return { ok: true, perusahaan: { nama: p.nama, kode }, undangan: [{ nama: p.hrd.nama, kode: th }, { nama: p.direksi.nama, kode: td }] };
   });
-  return r.ok ? { ok: true, undangan: [{ nama: s('hrd_nama'), kode: th }, { nama: s('dir_nama'), kode: td }] } : r;
 }
 export async function undangUlang(tenant: string, orang: string): Promise<Balas> {
   return coba(async () => { const t = tokenBaru(); await denganPlatform((q) => q('select platform.undang_ulang($1,$2,$3)', [tenant, orang, sidikToken(t)])); return { ok: true, kode: t }; });

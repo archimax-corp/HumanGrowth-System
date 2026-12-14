@@ -17,7 +17,7 @@ npm run jalan
 Langkah pertama:
 
 1. Masuk sebagai Super Admin dengan akun awal yang dicetak `npm run pasang` dalam 24 jam, ganti kata sandi, dan sebaiknya aktifkan MFA di **Keamanan akun**.
-2. Tambah perusahaan. Isi Manajer HRD dan Direktur Utama. Bila akan mengimpor berkas karyawan, pakai NIK yang sama dengan di berkas supaya orangnya tidak ganda.
+2. Tambah perusahaan. Kode perusahaan dibuat otomatis (tahun, bulan, nomor urut 4 angka, misalnya 2026120001) dan diketik karyawan setiap masuk. Isi Manajer HRD dan Direktur Utama. Bila akan mengimpor berkas karyawan, pakai NIK yang sama dengan di berkas supaya orangnya tidak ganda.
 3. Keduanya mengaktifkan akun, lalu saling menyetujui fitur awal.
 4. Manajer HRD membuka **Karyawan, Impor**.
 

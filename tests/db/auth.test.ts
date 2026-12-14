@@ -289,7 +289,7 @@ describe('MFA (F6.2, AC35)', () => {
 
 describe('Super Admin bawaan dan platform', () => {
   const plat = (token: string, s: string, p: unknown[] = []) => kueri(token, s, p);
-  let token: string, hrd: string, dir: string, tenant: string;
+  let token: string, hrd: string, dir: string, tenant: string, kodeBaru: string;
   it('Admin/Admin123 bisa masuk, tetapi tidak bisa apa pun sebelum ganti sandi; MFA opsional, tetapi mengikat sesudah dipasang', async () => {
     expect(await siapkanAdmin(db.url)).toBe('dibuat');
     expect(await siapkanAdmin(db.url)).toBe('sudah ada');
@@ -315,13 +315,19 @@ describe('Super Admin bawaan dan platform', () => {
     expect(await kode(sebagai(db.url, A.hrdO, (q) => q('select * from platform.daftar_tenant()')))).toBe('42501');
     expect(await kode(sebagai(db.url, A.hrdO, (q) => q(`select platform.atur_modul($1,'PAYROLL',true)`, [A.t])))).toBe('42501');
   });
-  it('AC75: buat tenant dengan dua undangan; orang sama ditolak; kode ganda ditolak', async () => {
-    const p = { kode: 'baru-jaya', nama: 'Baru Jaya', perusahaan: 'PT Baru Jaya', hrd: { nama: 'Hesti', nik: 'H1' }, direksi: { nama: 'Doni', nik: 'D1' } };
+  it('AC75: buat tenant dengan dua undangan; orang sama ditolak; kode otomatis berurutan, juga saat dibuat bersamaan', async () => {
+    const p = { kode: 'pilihan-sendiri', nama: 'Baru Jaya', perusahaan: 'PT Baru Jaya', hrd: { nama: 'Hesti', nik: 'H1' }, direksi: { nama: 'Doni', nik: 'D1' } };
     hrd = tokenBaru(); dir = tokenBaru();
     const buat = (x: object) => plat(token, 'select platform.buat_tenant($1,$2,$3) t', [JSON.stringify(x), sidikToken(hrd), sidikToken(dir)]);
     expect(await kode(buat({ ...p, direksi: { nama: 'Hesti', nik: 'h1' } }))).toBe('23514');
     tenant = (await buat(p))[0].t;
-    expect(await kode(buat(p))).toBe('23505');
+    const awalan = (await baris(`select to_char(now() at time zone 'Asia/Jakarta', 'YYYYMM') a`))[0].a, kodeDari = async (t: string) => (await baris('select kode from tenant where tenant_id=$1', [t]))[0].kode;
+    kodeBaru = await kodeDari(tenant);
+    expect(kodeBaru).toBe(awalan + '0001');
+    await db.c.query(`insert into tenant(kode,nama,kontak_kepatuhan) values ('2020019000','Bulan lain','x')`); // bulan lain tidak memengaruhi urutan
+    const lain = await Promise.all([1, 2, 3].map(() => plat(token, 'select platform.buat_tenant($1,$2,$3) t', [JSON.stringify(p), sidikToken(tokenBaru()), sidikToken(tokenBaru())])));
+    const semua: string[] = []; for (const x of lain) semua.push(await kodeDari(x[0].t));
+    expect(semua.sort()).toEqual(['0002', '0003', '0004'].map((n) => awalan + n));
     expect(await kode(plat(token, `select platform.atur_modul($1,'PAYROLL',true)`, [tenant]))).toBe('OK');
     expect(await kode(plat(token, `select platform.atur_modul($1,'INTI',false)`, [tenant]))).toBe('23514');
     const [r] = await plat(token, 'select wizard, undangan, modul from platform.daftar_tenant() where tenant_id=$1', [tenant]);
@@ -329,7 +335,7 @@ describe('Super Admin bawaan dan platform', () => {
     expect(r.undangan).toHaveLength(2);
   });
   it('wizard: kedua orang aktivasi (satu tanpa MFA), saling menyetujui, lalu HRD bisa Lantik; undang ulang sesudah aktivasi ditolak', async () => {
-    const siap = async (t: string, nik: string) => { await auth.aktivasi(t, S); const a = await auth.masuk({ kode: 'baru-jaya', nama: nik, sandi: S, ip: '10.1.1.1', agen: '' }); const m = nik === 'H1' ? (await daftarMfa(a)).token : a; await kueri(m, `select masuk_tenant('baru-jaya')`); return m; };
+    const siap = async (t: string, nik: string) => { await auth.aktivasi(t, S); const a = await auth.masuk({ kode: kodeBaru, nama: nik, sandi: S, ip: '10.1.1.1', agen: '' }); const m = nik === 'H1' ? (await daftarMfa(a)).token : a; await kueri(m, `select masuk_tenant($1)`, [kodeBaru]); return m; };
     const h = await siap(hrd, 'H1'), orang = (await baris(`select orang_id o from orang where tenant_id=$1 and nik_karyawan='H1'`, [tenant]))[0].o;
     expect(await kode(plat(token, 'select platform.undang_ulang($1,$2,$3)', [tenant, orang, sidikToken(tokenBaru())]))).toBe('23514');
     // HRD tidak boleh mengambil alih akun Direktur untuk menyetujui dirinya sendiri; Super Admin yang menerbitkan ulang, juga sesudah aktivasi tanpa MFA
@@ -353,11 +359,11 @@ describe('Super Admin bawaan dan platform', () => {
     expect((await plat(token, 'select wizard, undangan from platform.daftar_tenant() where tenant_id=$1', [tenant]))[0]).toEqual({ wizard: 'SELESAI', undangan: null });
   });
   it('pemilik basis data memulihkan akun tanpa orang kedua; sesi dan MFA lama mati; tercatat', async () => {
-    expect(await galat(pulihkanAkun(db.url, 'baru-jaya', 'TIDAKADA'))).toContain('tidak ditemukan');
-    const r = await pulihkanAkun(db.url, 'Baru-Jaya', 'h1');
+    expect(await galat(pulihkanAkun(db.url, kodeBaru, 'TIDAKADA'))).toContain('tidak ditemukan');
+    const r = await pulihkanAkun(db.url, kodeBaru, 'h1');
     expect(r.nama).toBe('Hesti');
     await auth.aktivasi(r.token, S2);
-    expect(await auth.lihat(await login('H1', S2, 'baru-jaya'))).toMatchObject({ mfa_aktif: false, aal: 'aal1' });
+    expect(await auth.lihat(await login('H1', S2, kodeBaru))).toMatchObject({ mfa_aktif: false, aal: 'aal1' });
     expect((await baris(`select count(*)::int n from audit.log where tenant_id=$1 and aksi='PULIH_PEMILIK'`, [tenant]))[0].n).toBe(1);
     expect(await kode(plat(token, 'select platform.perpanjang_wizard($1)', [tenant]))).toBe('23514');
   });

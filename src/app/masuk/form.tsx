@@ -43,11 +43,15 @@ export function FormMasuk({ google, email }: { google: boolean; email: boolean }
           {email && <Link href="/masuk/email" className="tombol lapis border border-garis text-biru">Masuk dengan kode email</Link>}
         </div>
       )}
-      <p className="flex flex-wrap gap-x-5 text-sm">
-        {!admin && <Link href="/masuk/email?lupa=1" className="inline-flex min-h-10 items-center text-biru underline underline-offset-2">Lupa kata sandi</Link>}
-        <Link href="/aktivasi" className="inline-flex min-h-10 items-center text-biru underline underline-offset-2">Aktivasi akun</Link>
-        <button type="button" onClick={() => setAdmin(!admin)} className="min-h-10 text-biru underline underline-offset-2">{admin ? 'Masuk sebagai karyawan' : 'Masuk sebagai Super Admin'}</button>
-      </p>
+      <div className="grid max-w-md gap-1 text-sm">
+        {!admin && (
+          <p className="flex flex-wrap justify-between gap-x-5">
+            <Link href="/masuk/email?lupa=1" className="inline-flex min-h-10 items-center text-biru underline underline-offset-2">Lupa kata sandi</Link>
+            <Link href="/aktivasi" className="inline-flex min-h-10 items-center text-biru underline underline-offset-2">Aktivasi akun</Link>
+          </p>
+        )}
+        <button type="button" onClick={() => setAdmin(!admin)} className="min-h-10 justify-self-center text-biru underline underline-offset-2">{admin ? 'Masuk sebagai karyawan' : 'Masuk sebagai Super Admin'}</button>
+      </div>
     </div>
   );
 }

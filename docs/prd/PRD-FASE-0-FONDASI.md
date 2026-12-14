@@ -69,7 +69,7 @@ Validasi kepatuhan yang butuh data modul lain (upah, absensi) didefinisikan di f
 ## 3. Kebutuhan fungsional
 
 ### F1. Tenant dan entitas
-- **F1.1** Super Admin membuat tenant dengan isian: nama, kode unik, warna brand (opsional, palet tetap hijau–biru bila kosong), zona waktu default `Asia/Jakarta`, paket modul, dan **kontak kepatuhan** (penerima notifikasi perubahan mode penegakan).
+- **F1.1** Super Admin membuat tenant dengan isian: nama, kode unik (dibuat otomatis: tahun, bulan, nomor urut 4 angka per bulan, misalnya 2026120001), warna brand (opsional, palet tetap hijau–biru bila kosong), zona waktu default `Asia/Jakarta`, paket modul, dan **kontak kepatuhan** (penerima notifikasi perubahan mode penegakan).
 - **F1.2** Admin HRD mengelola **perusahaan/entitas (PT)** dalam tenant: nama, NPWP badan, alamat, wilayah UMK (kode kabupaten/kota), **zona waktu** (`Asia/Jakarta`/`Asia/Makassar`/`Asia/Jayapura`), dan logo. Lokasi kerja boleh punya zona waktu sendiri (aturannya di F1.4). Atribut lain yang dipakai aturan:
   - **Skala usaha** (mikro/kecil/menengah/besar). Dipakai syarat JKP (F7.9), upah usaha mikro/kecil (Ps 144), hak akhir usaha mikro/kecil (Ps 250), dan dana cadangan pesangon (Ps 253).
   - **Jenis badan** (`SWASTA`, `BUMN`, `BUMD`). Dipakai kuota disabilitas (Ps 105: perusahaan ≥1%; pemerintah, BUMN, dan BUMD ≥2%) dan jalur alih daya BUMN (Ps 97).
