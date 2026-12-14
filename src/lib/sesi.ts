@@ -44,10 +44,8 @@ export async function denganSesi<T>(fn: (q: Kueri) => Promise<T>, batasMs?: numb
   const r = await sebagai(klaimDari(s), async (q) => {
     const [a] = await q<{ ok: boolean }>('select sentuh_sesi() ok');
     if (!a?.ok) return null;
-    if (s.aal !== 'aal2' && (await q<{ w: boolean }>('select wajib_mfa_saya() w'))[0]!.w) return 'MFA' as const;
     return { isi: await fn(q) };
   }, batasMs);
-  if (r === 'MFA') redirect('/akun?mfa=1');
   if (!r) redirect('/masuk?habis=1');
   return r.isi;
 }
@@ -57,7 +55,6 @@ export async function denganPlatform<T>(fn: (q: Kueri) => Promise<T>): Promise<T
   if (s.jenis !== 'PLATFORM') redirect('/');
   if (s.wajib_ganti) redirect('/akun?ganti=1');
   if (s.mfa_aktif && s.aal !== 'aal2') redirect('/masuk/mfa');
-  if (!s.mfa_aktif) redirect('/akun?mfa=1');
   return sebagai(klaimDari(s), fn);
 }
 /** Sesudah masuk: buka tenant dan pilih jabatan bila hanya satu (rangkap memilih sendiri, F15.6). */
@@ -76,7 +73,7 @@ export async function mulaiSesi(t: string) {
   await pasangToken(t);
   const s = (await auth().lihat(t))!;
   if (s.jenis === 'TENANT') await bukaTenant(s);
-  return s.wajib_ganti ? '/akun?ganti=1' : s.mfa_aktif ? '/masuk/mfa' : s.jenis === 'PLATFORM' ? '/akun?mfa=1' : '/';
+  return s.wajib_ganti ? '/akun?ganti=1' : s.mfa_aktif ? '/masuk/mfa' : '/';
 }
 
 /** Masuk tanpa sandi ke akun contoh. Hanya bila HR_DEV_MASUK=1 dan bukan produksi. */

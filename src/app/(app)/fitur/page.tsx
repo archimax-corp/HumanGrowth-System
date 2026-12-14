@@ -19,8 +19,8 @@ export default async function Halaman() {
     },
     peran: await q<{ kursi: string; nama: string; peran: string }>('select p.kursi_id kursi, k.nama, p.peran from peran_kursi() p join kursi k on k.kursi_id = p.kursi_id order by k.nama, p.peran'),
   })) : null;
-  const baris = await denganSesi((q) => q<{ id: string; kursi: string; kode: string; fitur: string; modul: string; mode: string; cakupan: string; kelas: string; mfa: boolean; mulai: string }>(`
-    select v.versi_id id, k.nama kursi, k.kode, v.kode_fitur fitur, f.modul, v.mode, f.kelas, f.wajib_mfa mfa, lower(v.berlaku) mulai,
+  const baris = await denganSesi((q) => q<{ id: string; kursi: string; kode: string; fitur: string; modul: string; mode: string; cakupan: string; kelas: string; mulai: string }>(`
+    select v.versi_id id, k.nama kursi, k.kode, v.kode_fitur fitur, f.modul, v.mode, f.kelas, lower(v.berlaku) mulai,
       case v.cakupan_jenis when 'TENANT' then 'Seluruh perusahaan' when 'ENTITAS' then (select nama from perusahaan p where p.entitas_id = v.cakupan_id)
         else (select u.nama from unit_organisasi_versi u where u.unit_id = v.cakupan_id and u.dicatat_sampai = 'infinity' order by lower(u.berlaku) desc limit 1) end
         || case when v.subcakupan = '*' then '' else ' · ' || v.subcakupan end cakupan
@@ -39,11 +39,11 @@ export default async function Halaman() {
             <h2 className="text-lg font-semibold">{nama} <span className="text-sm font-normal text-teks-2">{kode}</span></h2>
             <div className="mt-2 overflow-x-auto rounded-xl border border-garis-tipis" tabIndex={0} role="region" aria-label={`Tabel fitur ${nama}`}>
               <table className="w-full min-w-[34rem] text-left text-sm">
-                <thead className="bg-permukaan-2 text-teks-2"><tr>{['Fitur', 'Pemegang', 'Cakupan', 'Pengaman', 'Sejak', ...(bolehUsul ? ['Aksi'] : [])].map((h) => <th key={h} scope="col" className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
+                <thead className="bg-permukaan-2 text-teks-2"><tr>{['Fitur', 'Pemegang', 'Cakupan', 'Sejak', ...(bolehUsul ? ['Aksi'] : [])].map((h) => <th key={h} scope="col" className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
                 <tbody>{isi.map((b) => (
                   <tr key={b.id} className="border-t border-garis-tipis" {...objek('fitur', b.fitur, b.fitur)}>
                     <th scope="row" className="px-4 py-3 font-medium">{b.fitur}</th><td className="px-4 py-3">{MODE[b.mode]}</td><td className="px-4 py-3">{b.cakupan}</td>
-                    <td className="px-4 py-3">{b.mfa ? 'Wajib MFA' : 'Biasa'}</td><td className="px-4 py-3 tabular-nums">{b.mulai}</td>{bolehUsul && <td className="px-2 py-1"><Cabut versi={b.id} label={`${b.fitur} dari ${nama}`} /></td>}
+                    <td className="px-4 py-3 tabular-nums">{b.mulai}</td>{bolehUsul && <td className="px-2 py-1"><Cabut versi={b.id} label={`${b.fitur} dari ${nama}`} /></td>}
                   </tr>))}</tbody>
               </table>
             </div>

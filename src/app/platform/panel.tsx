@@ -21,7 +21,7 @@ function Baris({ t, modul }: { t: Tenant; modul: string[] }) {
   return (
     <li className="kartu p-5">
       <p className="flex flex-wrap items-baseline justify-between gap-x-4"><strong className="text-lg">{t.nama}</strong><span className="text-sm text-teks-2">{t.kode} · {t.akun_aktif} akun aktif · {WIZARD[t.wizard]}</span></p>
-      {t.undangan?.map((u) => <p key={u.orang_id} className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span>{u.nama}: {u.aktif ? (u.mfa ? 'akun dan MFA aktif' : 'akun aktif, MFA belum') : 'belum aktivasi'}</span>
+      {t.undangan?.map((u) => <p key={u.orang_id} className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span>{u.nama}: {u.aktif ? (u.mfa ? 'akun dan MFA aktif' : 'akun aktif') : 'belum aktivasi'}</span>
         {!u.mfa && t.wizard === 'BERJALAN' && <button disabled={sibuk} className="lapis min-h-12 rounded-full px-4 font-semibold text-biru" onClick={() => mulai(async () => { const r = await undangUlang(t.tenant_id, u.orang_id); if (r.kode) setKode({ nama: u.nama, kode: r.kode }); else setPesan(r.pesan ?? ''); })}>Terbitkan ulang kode</button>}</p>)}
       {t.wizard === 'KEDALUWARSA' && <p className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span>Batas 14 hari sudah lewat. Perpanjang supaya dua orang ini bisa menyelesaikan penyiapan.</span><button disabled={sibuk} className="lapis min-h-12 rounded-full px-4 font-semibold text-biru" onClick={() => mulai(async () => { const r = await perpanjangWizard(t.tenant_id); setPesan(r.pesan ?? ''); })}>Perpanjang 14 hari</button></p>}
       {kode && <KodeAktivasi {...kode} />}

@@ -80,7 +80,7 @@ export async function gantiSandi(_: Balas, f: FormData): Promise<Balas> {
     const s = await sesiWajib(), baru = teks(f, 'baru', 300);
     if (baru !== teks(f, 'ulang', 300)) throw new GalatMasuk('Ulangan kata sandi tidak sama.');
     await pasangToken(await auth().gantiSandi((await token())!, teks(f, 'lama', 300), baru, [...s.nama.split(/\s+/), s.tenant_kode ?? '']));
-    if (s.wajib_ganti) redirect('/akun?mfa=1');
+    if (s.wajib_ganti) redirect('/');
     revalidatePath('/akun');
   });
 }

@@ -16,9 +16,9 @@ npm run jalan
 
 Langkah pertama:
 
-1. Masuk sebagai Super Admin dengan akun awal yang dicetak `npm run pasang` dalam 24 jam, ganti kata sandi, aktifkan MFA.
+1. Masuk sebagai Super Admin dengan akun awal yang dicetak `npm run pasang` dalam 24 jam, ganti kata sandi, dan sebaiknya aktifkan MFA di **Keamanan akun**.
 2. Tambah perusahaan. Isi Manajer HRD dan Direktur Utama. Bila akan mengimpor berkas karyawan, pakai NIK yang sama dengan di berkas supaya orangnya tidak ganda.
-3. Keduanya mengaktifkan akun dan MFA, lalu saling menyetujui fitur awal.
+3. Keduanya mengaktifkan akun, lalu saling menyetujui fitur awal.
 4. Manajer HRD membuka **Karyawan, Impor**.
 
 | Perintah | Guna |
@@ -77,7 +77,7 @@ Nama pengguna dan kata sandi awal dicetak di terminal oleh `npm run pasang` atau
 
 Kata sandi awal sama di semua pemasangan dan bisa dibaca di kode sumber, jadi siapa pun bisa mengetahuinya. Karena itu:
 
-- wajib diganti pada masuk pertama, lalu MFA wajib diaktifkan, sebelum panel terbuka;
+- wajib diganti pada masuk pertama sebelum panel terbuka;
 - di luar pengembangan lokal hanya berlaku 1 jam sejak `npm run admin` dijalankan (24 jam pada `npm run pasang`);
 - `npm run admin -- --reset` mengembalikannya bila terkunci (butuh akses basis data, mencabut MFA dan semua sesi).
 
@@ -121,7 +121,7 @@ Cadangan berisi data karyawan dan kunci data yang masih dibungkus `HR_KUNCI_INDU
 | Kode sekali pakai lewat email | tanpa kata sandi |
 | Google | kata sandi akun Google, di luar aplikasi ini |
 
-**Lupa kata sandi** mengirim kode ke email akun. Kata sandi barunya langsung berlaku untuk NIK dan email, dan semua sesi lama putus. Kata sandi akun Google tidak ikut berubah. MFA tetap diminta pada semua cara. Email akun diisi Admin HRD di halaman karyawan > Akun masuk; Google dan kode email hanya menerima email yang sudah terdaftar di sana. Super Admin hanya memakai nama pengguna dan kata sandi.
+**Lupa kata sandi** mengirim kode ke email akun. Kata sandi barunya langsung berlaku untuk NIK dan email, dan semua sesi lama putus. Kata sandi akun Google tidak ikut berubah. MFA opsional; akun yang sudah memasangnya tetap dimintai kode pada semua cara. Tanpa MFA, HRD yang mereset kata sandi penyetuju bisa masuk sebagai orang itu, jadi pasang MFA pada akun Direktur dan penyetuju lain. Email akun diisi Admin HRD di halaman karyawan > Akun masuk; Google dan kode email hanya menerima email yang sudah terdaftar di sana. Super Admin hanya memakai nama pengguna dan kata sandi.
 
 Google, kode email, dan lupa kata sandi memakai Supabase Auth di proyek utama. Tombolnya hanya tampil bila penyedianya menyala di Supabase:
 
