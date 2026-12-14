@@ -25,7 +25,7 @@ export default async function Halaman() {
   return (
     <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl font-semibold">Bagan organisasi</h1>{k.peran.includes('ADMIN_HRD') && <Link href="/struktur" className="tombol lapis border border-garis text-biru">Atur struktur</Link>}</div>
-      <p className="mt-1 max-w-prose text-teks-2">{bolehLantik ? 'Klik kanan sebuah kursi, atau pakai tombol di kanannya, untuk Lantik, PLT, dan Copot.' : 'Nama pemangku hanya tampil untuk jabatan di bawah Anda.'}</p>
+      <p className="mt-1 max-w-prose text-teks-2">{bolehLantik ? 'Klik kanan sebuah kursi, atau pakai tombol di kanannya, untuk melantik, menunjuk pelaksana tugas (Plt.), atau mencopot.' : 'Nama pemangku hanya tampil untuk jabatan di bawah Anda.'}</p>
       <Bagan simpul={d.simpul} orang={d.orang} hari={d.hari} bolehLantik={bolehLantik} />
     </div>
   );

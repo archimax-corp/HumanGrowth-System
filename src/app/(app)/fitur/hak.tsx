@@ -1,7 +1,7 @@
 'use client';
 import { useState, useTransition } from 'react';
 import { DialogIsian, type Isian } from '@/komponen/dialog-isian';
-import { kata } from '@/lib/kata';
+import { kata, namaFitur } from '@/lib/kata';
 import { cabutFitur, usulFitur, usulPeran } from '../struktur/aksi';
 
 type Opsi = { v: string; t: string };
@@ -16,7 +16,7 @@ export function UsulHak({ d, peran }: { d: DataHak; peran: { kursi: string; nama
       <h2 id="uh" className="sr-only">Atur hak kursi</h2>
       <div className="flex flex-wrap gap-2">
         <button className="tombol lapis gradasi text-white" onClick={() => setIsi({ judul: 'Usulkan fitur kursi', ket, tombol: 'Kirim usulan', kirim: usulFitur, bidang: [
-          { nama: 'kursi', label: 'Kursi', pilihan: d.kursi }, { nama: 'fitur', label: 'Fitur', pilihan: d.fitur.map((f) => ({ v: `${f.kode}|${f.aksi}`, t: f.kode + (d.fitur.filter((x) => x.kode === f.kode).length > 1 ? ` · ${kata(f.aksi)}` : '') })) },
+          { nama: 'kursi', label: 'Kursi', pilihan: d.kursi }, { nama: 'fitur', label: 'Fitur', pilihan: d.fitur.map((f) => ({ v: `${f.kode}|${f.aksi}`, t: namaFitur(f.kode) + (d.fitur.filter((x) => x.kode === f.kode).length > 1 ? ` · ${kata(f.aksi)}` : '') })).sort((a, b) => a.t.localeCompare(b.t, 'id')) },
           { nama: 'cakupan', label: 'Cakupan', pilihan: d.cakupan, awal: d.cakupan[0]?.v }, { nama: 'mode', label: 'Mode', awal: 'EKSKLUSIF', pilihan: [{ v: 'EKSKLUSIF', t: 'Hanya kursi ini' }, { v: 'CADANGAN', t: 'Cadangan saat pemegang utama berhalangan' }, { v: 'BERSAMA', t: 'Bersama (hanya fitur yang mengizinkan)' }] },
           { nama: 'alasan', label: 'Alasan (wajib untuk mode bersama)', wajib: false, maks: 300 }, { nama: 'mulai', label: 'Berlaku mulai', jenis: 'tanggal', awal: d.hari }] })}>Usulkan fitur</button>
         <button className="tombol lapis border border-garis text-biru" onClick={() => setIsi({ judul: 'Usulkan peran kursi', ket, tombol: 'Kirim usulan', kirim: usulPeran, bidang: [{ nama: 'kursi', label: 'Kursi', pilihan: d.kursi }, { nama: 'peran', label: 'Peran', pilihan: PERAN }] })}>Usulkan peran</button>

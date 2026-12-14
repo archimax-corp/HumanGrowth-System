@@ -16,7 +16,7 @@ export default async function Halaman({ searchParams }: { searchParams: Promise<
     with o as materialized (select orang_id, nama, nik_karyawan from orang where nama ilike $1 or nik_karyawan ilike $1 order by nama, orang_id limit $2 offset $3),
     s as materialized (select * from status_kepegawaian_saya((select array_agg(orang_id) from o)))
     select o.orang_id id, o.nama, o.nik_karyawan nik,
-      (select string_agg(k.nama || case when m.jenis = 'DEFINITIF' then '' else ' (' || m.jenis || ')' end, ', ' order by k.nama) from masa_jabatan_versi m join kursi k using (kursi_id)
+      (select string_agg(k.nama || case when m.jenis = 'DEFINITIF' then '' else ' (' || initcap(m.jenis::text) || '.)' end, ', ' order by k.nama) from masa_jabatan_versi m join kursi k using (kursi_id)
         where m.orang_id = o.orang_id and m.dicatat_sampai = 'infinity' and exists (select 1 from hari_ini_entitas_saya() h where m.berlaku @> h.hari)) jabatan,
       (select string_agg(j.label, ', ') from s join jenis_dasar j on j.kode = s.jenis_dasar where s.orang_id = o.orang_id) jenis,
       (select string_agg(s.label, ', ') from s where s.orang_id = o.orang_id) label,

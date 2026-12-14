@@ -6,11 +6,12 @@ import { aksiJabatan, type Hasil } from '@/app/aksi';
 import { Ikon } from '@/komponen/ikon';
 import { useAksi, type Aksi } from '@/komponen/menu-konteks';
 import { objek } from '@/komponen/objek';
+import { JENIS_JABATAN } from '@/lib/kata';
 
 export type Simpul = { id: string; kode: string; nama: string; atasan: string | null; kuota: number; unit: string; terlihat: boolean; pemangku: { orang_id: string; nama: string | null; jenis: string }[] };
 type Orang = { id: string; nama: string; nik: string };
 type Dlg = { aksi: 'LANTIK' | 'COPOT' | 'PLT'; kursi: Simpul; kunci: string };
-const JUDUL = { LANTIK: 'Lantik', COPOT: 'Copot', PLT: 'Tunjuk PLT' } as const;
+const JUDUL = { LANTIK: 'Lantik', COPOT: 'Copot', PLT: 'Tunjuk pelaksana tugas' } as const;
 
 // shortcut: pohon biasa; virtualisasi dan seret-pindah induk (F2.4) saat kursi tampil > 500.
 export function Bagan({ simpul, orang, hari, bolehLantik }: { simpul: Simpul[]; orang: Orang[]; hari: string; bolehLantik: boolean }) {
@@ -33,7 +34,7 @@ export function Bagan({ simpul, orang, hari, bolehLantik }: { simpul: Simpul[]; 
     ];
     return bolehLantik ? [
       { id: 'kursi-lantik', jenis: 'kursi', label: 'Lantik…', jalan: buka('LANTIK'), boleh: (o) => { const s = peta.get(o.id!); return !!s && s.pemangku.length < s.kuota; } },
-      { id: 'kursi-plt', jenis: 'kursi', label: 'Tunjuk PLT…', jalan: buka('PLT') },
+      { id: 'kursi-plt', jenis: 'kursi', label: 'Tunjuk pelaksana tugas…', jalan: buka('PLT') },
       { id: 'kursi-copot', jenis: 'kursi', label: 'Copot…', jalan: buka('COPOT'), boleh: ada }, ...umum] : umum;
   }, [peta, anak, bolehLantik]));
 
@@ -49,12 +50,12 @@ export function Bagan({ simpul, orang, hari, bolehLantik }: { simpul: Simpul[]; 
                     <motion.span animate={{ rotate: terbuka ? 90 : 0 }}><Ikon nama="kanan" /></motion.span></button>
                 : <span className="size-10" />}
               <div className="min-w-40 flex-1">
-                <p className="font-medium">{s.nama} <span className="text-sm font-normal text-teks-2">{s.kode}</span></p>
+                <p className="font-medium">{s.nama}</p>
                 <p className="text-sm text-teks-2">{s.unit}</p>
               </div>
               <p className="text-sm">
                 {s.pemangku.length
-                  ? s.pemangku.map((p) => (p.nama ?? 'Terisi') + (p.jenis === 'DEFINITIF' ? '' : ` (${p.jenis})`)).join(', ')
+                  ? s.pemangku.map((p) => (p.nama ?? 'Terisi') + (p.jenis === 'DEFINITIF' ? '' : ` (${JENIS_JABATAN[p.jenis]})`)).join(', ')
                   : s.terlihat ? <span className="rounded-full bg-wadah-biru px-3 py-1 text-di-wadah-biru">Kosong</span> : null}
                 {s.kuota > 1 && s.terlihat && <span className="text-teks-2"> · {s.pemangku.length} dari {s.kuota}</span>}
               </p>
@@ -62,7 +63,7 @@ export function Bagan({ simpul, orang, hari, bolehLantik }: { simpul: Simpul[]; 
                 <span className="flex gap-1">
                   {s.pemangku.length < s.kuota && <TombolAksi label="Lantik" kursi={s} onClick={() => setDlg({ aksi: 'LANTIK', kursi: s, kunci: crypto.randomUUID() })} />}
                   {s.pemangku.length > 0 && <TombolAksi label="Copot" kursi={s} onClick={() => setDlg({ aksi: 'COPOT', kursi: s, kunci: crypto.randomUUID() })} />}
-                  <TombolAksi label="PLT" kursi={s} onClick={() => setDlg({ aksi: 'PLT', kursi: s, kunci: crypto.randomUUID() })} />
+                  <TombolAksi label="Tunjuk Plt." kursi={s} onClick={() => setDlg({ aksi: 'PLT', kursi: s, kunci: crypto.randomUUID() })} />
                 </span>
               )}
             </div>
@@ -90,7 +91,7 @@ function Formulir({ dlg, orang, hari, tutup }: { dlg: Dlg; orang: Orang[]; hari:
   const [hasil, kirim, sibuk] = useActionState<Hasil | null, FormData>(aksiJabatan, null);
   const { aksi, kursi } = dlg, selesai = hasil?.ok && !hasil.pratinjau;
   const [cari, setCari] = useState(''), kata = cari.trim().toLowerCase();
-  const pilihan = aksi === 'COPOT' ? kursi.pemangku.map((p) => ({ id: p.orang_id, nama: p.nama ?? 'Pemangku', nik: p.jenis })) : orang.filter((o) => `${o.nama} ${o.nik}`.toLowerCase().includes(kata));
+  const pilihan = aksi === 'COPOT' ? kursi.pemangku.map((p) => ({ id: p.orang_id, nama: p.nama ?? 'Pemangku', nik: JENIS_JABATAN[p.jenis] ?? '' })) : orang.filter((o) => `${o.nama} ${o.nik}`.toLowerCase().includes(kata));
   return (
     <Dialog.Root open onOpenChange={(b) => !b && tutup()}>
       <Dialog.Portal>

@@ -2,6 +2,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import { JENIS, samarkan, type JenisSensitif } from '@/lib/samar';
 import { objek } from '@/komponen/objek';
+import { namaKolom } from '@/lib/kata';
 import { bukaSensitif, simpanSensitif } from '../aksi';
 
 type P = { orang: string; isi: { jenis: string; akhir2: string | null }[]; sendiri: boolean; bolehBuka: boolean; bolehUbah: boolean };
@@ -15,7 +16,7 @@ export function Sensitif(p: P) {
   );
 }
 
-const DataAsal = ({ isi }: { isi: string }) => <dl className="grid max-h-96 gap-x-4 overflow-auto text-sm sm:grid-cols-[auto_1fr]" tabIndex={0}>{Object.entries(JSON.parse(isi) as Record<string, unknown>).map(([k, v]) => <div key={k} className="contents"><dt className="text-teks-2">{k}</dt><dd className="break-all">{v === null ? '-' : String(v)}</dd></div>)}</dl>;
+const DataAsal = ({ isi }: { isi: string }) => <dl className="grid max-h-96 gap-x-4 overflow-auto text-sm sm:grid-cols-[auto_1fr]" tabIndex={0}>{Object.entries(JSON.parse(isi) as Record<string, unknown>).map(([k, v]) => <div key={k} className="contents"><dt className="text-teks-2">{namaKolom(k)}</dt><dd className="break-all">{v === null ? '-' : v === true ? 'Ya' : v === false ? 'Tidak' : String(v)}</dd></div>)}</dl>;
 function Baris({ orang, jenis, ada, sendiri, bolehBuka, bolehUbah }: P & { jenis: JenisSensitif; ada?: { akhir2: string | null } }) {
   const [mode, setMode] = useState<'' | 'buka' | 'ubah'>(''), [nilai, setNilai] = useState<string | null>(null), [pesan, setPesan] = useState(''), [sibuk, mulai] = useTransition();
   // nilai terbuka disembunyikan lagi setelah 30 detik (data asal 54 kolom: 3 menit)

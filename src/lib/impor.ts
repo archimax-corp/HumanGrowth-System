@@ -1,5 +1,6 @@
 import { strToU8, zipSync } from 'fflate';
 import { readSheet } from 'read-excel-file/node';
+import { kata } from './kata';
 import { GalatIsian, JENIS, periksa, type JenisSensitif } from './sensitif';
 
 // Vercel menolak kiriman di atas 4,5 MB; .xlsx sudah terkompresi. 10.000 baris tetap muat.
@@ -76,7 +77,7 @@ export async function baca(b: Buffer): Promise<{ baris: BarisImpor[]; galat: Gal
       const v = r[j];
       if (v === null || v === undefined || String(v).trim() === '') { if (c.wajib) salah.push(`${c.judul} wajib diisi`); return; }
       let x: unknown = typeof v === 'string' ? v.normalize('NFC').trim() : v;
-      if (c.tipe === 'tanggal') { x = tanggal(v); if (!x) { salah.push(`${c.judul} bukan tanggal yang sah (contoh 2026-12-31)`); return; } }
+      if (c.tipe === 'tanggal') { x = tanggal(v); if (!x) { salah.push(`${c.judul} bukan tanggal yang sah (contoh 31/12/2026)`); return; } }
       else if (c.tipe === 'bulat') { x = Number(x); if (!Number.isInteger(x)) { salah.push(`${c.judul} harus bilangan bulat`); return; } }
       else if (c.tipe === 'ya') { const s = String(x).toLowerCase(); if (!['ya', 'tidak', 'true', 'false'].includes(s)) { salah.push(`${c.judul} diisi Ya atau Tidak`); return; } x = s === 'ya' || s === 'true'; }
       else if (c.tipe === 'pilihan') { x = String(x).toUpperCase().replaceAll(' ', '_'); if (!c.pilihan!.includes(x as string)) { salah.push(`${c.judul} tidak dikenal`); return; } }
@@ -111,7 +112,7 @@ export function templat(ref: Rujukan, isi: string[][] = []): Uint8Array {
   const tinggi = Math.max(...daftar.map(([, x]) => x.length));
   const kode = Array.from({ length: tinggi + 1 }, (_, r) => `<row r="${r + 1}">${daftar.map(([j, x], c) => (r === 0 ? sel(1, c, j, 1) : x[r - 1] !== undefined ? sel(r + 1, c, x[r - 1]!) : '')).join('')}</row>`).join('');
   const validasi = KOLOM.map((c, i) => {
-    const rumus = c.pilihan ? `"${c.pilihan.join(',')}"` : c.tipe === 'ya' ? '"Ya,Tidak"' : c.daftar && ref[c.daftar].length ? `Kode!$${huruf(kolomKode[c.daftar])}$2:$${huruf(kolomKode[c.daftar])}$${ref[c.daftar].length + 1}` : '';
+    const rumus = c.pilihan ? `"${c.pilihan.map(kata).join(',')}"` : c.tipe === 'ya' ? '"Ya,Tidak"' : c.daftar && ref[c.daftar].length ? `Kode!$${huruf(kolomKode[c.daftar])}$2:$${huruf(kolomKode[c.daftar])}$${ref[c.daftar].length + 1}` : '';
     return rumus && `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${huruf(i)}2:${huruf(i)}${BATAS_BARIS + 1}"><formula1>${xml(rumus)}</formula1></dataValidation>`;
   }).filter(Boolean);
   const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', kepala = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';

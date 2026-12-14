@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { denganSesi, konteks } from '@/lib/sesi';
-import { kata } from '@/lib/kata';
+import { JENIS_JABATAN, kata } from '@/lib/kata';
 import type { Field } from '../paket';
 import { Akun, type KeadaanAkun } from './akun';
 import { Profil, type DataProfil } from './profil';
@@ -38,7 +38,7 @@ export default async function Halaman({ params }: { params: Promise<{ id: string
       field: penuh ? await q<Field>('select kode, kelompok, label, tipe, pilihan, min, maks, periode from katalog_field_paket order by urutan') : [],
       jenis: penuh ? await q<{ kode: string; label: string; kelompok: string }>('select kode, label, kelompok from jenis_dasar order by urutan') : [],
       label: hrd ? await q<{ id: string; nama: string; jenis: string }>('select label_id id, nama, jenis_dasar jenis from label_jenis order by nama') : [],
-      template: penuh ? await q<Template>(`select v.template_versi_id id, t.nama || ' · v' || v.nomor nama, t.jenis_dasar jenis, v.nomor = max(v.nomor) over (partition by t.template_id) terbaru from template_status_pekerja_versi v join template_status_pekerja t using (template_id) order by t.tenant_id nulls first, t.nama, v.nomor desc`) : [],
+      template: penuh ? await q<Template>(`select v.template_versi_id id, t.nama || ' · versi ' || v.nomor nama, t.jenis_dasar jenis, v.nomor = max(v.nomor) over (partition by t.template_id) terbaru from template_status_pekerja_versi v join template_status_pekerja t using (template_id) order by t.tenant_id nulls first, t.nama, v.nomor desc`) : [],
       entitas: hrd ? await q<{ id: string; nama: string; hari: string }>('select p.entitas_id id, p.nama, h.hari from perusahaan p join hari_ini_entitas_saya() h using (entitas_id) order by p.nama') : [],
       akun: admin ? ((await q<KeadaanAkun>('select * from keadaan_akun($1)', [id]))[0] ?? null) : null,
       sensitif: penuh ? await q<{ jenis: string; akhir2: string | null }>('select * from sensitif_tersamar($1)', [id]) : [],
@@ -54,7 +54,7 @@ export default async function Halaman({ params }: { params: Promise<{ id: string
         {d.foto && <img src={`/karyawan/${id}/foto`} alt={`Foto ${d.orang.nama}`} width={96} height={96} className="size-24 rounded-full border border-garis-tipis object-cover" />}
         <div className="min-w-0"><h1 className="text-3xl font-semibold">{d.orang.nama}</h1>
         <p className="mt-1 text-teks-2">{d.orang.nik}{d.status.map((s) => ` · ${s.label ? `${s.label} (${s.jenis})` : s.jenis}, ${kata(s.status).toLowerCase()}`)}</p>
-        <p className="text-teks-2">{d.jabatan.length ? d.jabatan.map((j) => j.nama + (j.jenis === 'DEFINITIF' ? '' : ` (${j.jenis})`)).join(', ') : 'Tanpa jabatan'}</p></div></div>
+        <p className="text-teks-2">{d.jabatan.length ? d.jabatan.map((j) => j.nama + (j.jenis === 'DEFINITIF' ? '' : ` (${JENIS_JABATAN[j.jenis]})`)).join(', ') : 'Tanpa jabatan'}</p></div></div>
       </header>
       {d.penuh ? (
         <>

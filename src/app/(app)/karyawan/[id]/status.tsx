@@ -5,7 +5,7 @@ import { objek } from '@/komponen/objek';
 import { useAksi, type Aksi } from '@/komponen/menu-konteks';
 import { Alasan, type AlasanIsi } from '../alasan';
 import { ambilTemplate, simpanHubungan, type HasilSimpan } from '../aksi';
-import { kata, tampil } from '@/lib/kata';
+import { kata, namaAturan, tampil, tanggal } from '@/lib/kata';
 import { Isian, kelompokkan, type Field, type Nilai, type Paket } from '../paket';
 
 export type Hubungan = { id: string; versi_id: string; mulai_kerja: string; entitas_id: string; entitas: string; dari: string; sampai: string | null; jenis: string; jenis_label: string; label: string | null; label_id: string | null; template_versi_id: string | null; status: string; alasan_berhenti: string | null; paket: Paket; manual: string[]; kini: boolean; tinjauan: boolean; menunggu: boolean; pengecualian: { kode: string; kategori: string; alasan: string }[] };
@@ -35,13 +35,13 @@ export function StatusPekerja(p: Props) {
             {p.hubungan.map((h) => (
               <details key={h.versi_id} open={h.kini} className="kartu" {...objek('hubungan', h.versi_id, h.label ?? h.jenis_label)}>
                 <summary className="flex min-h-14 cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-                  <span className="min-w-56 flex-1"><strong>{h.label ?? h.jenis_label}</strong>{h.label && ` (${h.jenis_label})`}<span className="block text-sm text-teks-2">{h.entitas} · berlaku {h.dari} sampai {h.sampai ?? 'seterusnya'}</span></span>
+                  <span className="min-w-56 flex-1"><strong>{h.label ?? h.jenis_label}</strong>{h.label && ` (${h.jenis_label})`}<span className="block text-sm text-teks-2">{h.entitas} · berlaku {tanggal(h.dari)} sampai {h.sampai ? tanggal(h.sampai) : 'seterusnya'}</span></span>
                   <span className={`rounded-full px-3 py-1 text-sm ${h.kini ? 'bg-wadah-hijau text-di-wadah-hijau' : 'bg-permukaan-3'}`}>{kata(h.status)}{h.alasan_berhenti && `: ${kata(h.alasan_berhenti)}`}{!h.kini && (h.sampai ? ' · riwayat' : ' · terjadwal')}</span>
                 </summary>
                 <div className="border-t border-garis-tipis p-4">
-                  {h.tinjauan && <p className="mb-3 rounded-lg bg-wadah-biru p-3 text-sm text-di-wadah-biru">Kontrak sebelum 28-10-2026: masuk daftar tinjauan hukum, tanpa vonis otomatis.</p>}
+                  {h.tinjauan && <p className="mb-3 rounded-lg bg-wadah-biru p-3 text-sm text-di-wadah-biru">Kontrak sebelum 28 Oktober 2026: masuk daftar tinjauan hukum, tanpa vonis otomatis.</p>}
                   {h.menunggu && <p className="mb-3 rounded-lg bg-wadah-biru p-3 text-sm text-di-wadah-biru">Ada usulan ganti jenis yang menunggu orang kedua.</p>}
-                  {h.pengecualian.map((e) => <p key={e.kode} className="mb-3 rounded-lg bg-permukaan-3 p-3 text-sm"><strong className="text-peringatan">Pengecualian {e.kode}:</strong> {kata(e.kategori)}. {e.alasan}</p>)}
+                  {h.pengecualian.map((e) => <p key={e.kode} className="mb-3 rounded-lg bg-permukaan-3 p-3 text-sm"><strong className="text-peringatan">Pengecualian {namaAturan(e.kode).toLowerCase()}:</strong> {kata(e.kategori)}. {e.alasan}</p>)}
                   <div className="grid gap-6 sm:grid-cols-2">
                     {kelompokkan(p.field.filter((f) => h.paket[f.kode] !== undefined)).map(([kel, isi]) => (
                       <dl key={kel} className="text-sm"><dt className="mb-1 font-semibold">{kel}</dt>
@@ -122,7 +122,7 @@ function Formulir({ orang, asal, field, jenis, label, template, entitas, tutup }
         </Baris>
         <Baris t="Template"><select value={f.tv} onChange={(e) => pakai(e.target.value)} disabled={!f.jenis} className="isian"><option value="">Tanpa template</option>{template.filter((t) => t.jenis === f.jenis && (t.terbaru || t.id === f.tv)).map((t) => <option key={t.id} value={t.id}>{t.nama}</option>)}</select></Baris>
         <Baris t="Status kepegawaian"><select value={f.status} onChange={(e) => { berubah(); setF({ ...f, status: e.target.value }); }} className="isian">{STATUS.filter((s) => asal || ['CALON', 'MASA_PERCOBAAN', 'AKTIF'].includes(s)).map((s) => <option key={s} value={s}>{kata(s)}</option>)}</select></Baris>
-        {f.status === 'BERHENTI' && <Baris t="Alasan berhenti"><select required value={f.alasan_berhenti} onChange={(e) => { berubah(); setF({ ...f, alasan_berhenti: e.target.value }); }} className="isian"><option value="" disabled>Pilih alasan</option>{BERHENTI.map((s) => <option key={s} value={s}>{kata(s)}</option>)}</select><span className="text-xs font-normal text-teks-2">PHK dan mangkir menunggu alur dua orang (fase 1).</span></Baris>}
+        {f.status === 'BERHENTI' && <Baris t="Alasan berhenti"><select required value={f.alasan_berhenti} onChange={(e) => { berubah(); setF({ ...f, alasan_berhenti: e.target.value }); }} className="isian"><option value="" disabled>Pilih alasan</option>{BERHENTI.map((s) => <option key={s} value={s}>{kata(s)}</option>)}</select><span className="text-xs font-normal text-teks-2">PHK dan mangkir menunggu alur dua orang.</span></Baris>}
         {gantiJenis && <Baris t="Nomor dokumen bukti"><input required minLength={5} value={f.bukti} onChange={(e) => { berubah(); setF({ ...f, bukti: e.target.value }); }} className="isian" /><span className="text-xs font-normal text-teks-2">Ganti jenis disetujui orang kedua dan hanya berlaku maju.</span></Baris>}
       </div>
       {tanya.length > 0 && (

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { tanggal } from '@/lib/kata';
 import { denganSesi, konteks } from '@/lib/sesi';
 import { AmbilFoto } from './archimax';
 import { FormImpor } from './form';
@@ -25,7 +26,7 @@ export default async function Halaman() {
       <section aria-labelledby="ri">
         <h2 id="ri" className="text-xl font-semibold">Riwayat impor</h2>
         <ul className="mt-3 grid gap-2 text-sm">
-          {riwayat.map((r) => <li key={r.id} className="kartu flex flex-wrap justify-between gap-x-4 px-4 py-3"><span className="font-medium">{r.berkas}</span><span className="text-teks-2">{r.jumlah.toLocaleString('id-ID')} orang · {r.oleh ?? ''} · {r.pada} WIB</span></li>)}
+          {riwayat.map((r) => <li key={r.id} className="kartu flex flex-wrap justify-between gap-x-4 px-4 py-3"><span className="font-medium">{r.berkas}</span><span className="text-teks-2">{r.jumlah.toLocaleString('id-ID')} orang · {r.oleh ?? ''} · {tanggal(r.pada)} WIB</span></li>)}
           {!riwayat.length && <li className="text-teks-2">Belum ada impor.</li>}
         </ul>
       </section>

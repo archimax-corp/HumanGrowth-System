@@ -2,6 +2,7 @@ import 'server-only';
 import { attachDatabasePool } from '@vercel/functions/db-connections';
 import pg from 'pg';
 import { sambungan } from './basisdata.mjs';
+import { rapikan } from './kata';
 
 export type Klaim = { sub: string; session_id: string; aal: 'aal1' | 'aal2' };
 export type Kueri = <T = Record<string, unknown>>(sql: string, p?: unknown[]) => Promise<T[]>;
@@ -56,13 +57,20 @@ const PESAN: Record<string, string> = {
   '23P01': 'Kursi atau fitur ini sudah dipegang pada tanggal tersebut. Copot dulu atau pilih tanggal lain.',
   '23505': 'Data ini sudah ada.',
   '22023': 'Isian atau tanggal tidak berlaku.',
-  '0A000': 'Reshuffle kursi kritis belum tersedia. Ajukan Copot, lalu Lantik.',
+  '0A000': 'Pemindahan langsung antar kursi kritis belum tersedia. Ajukan Copot dulu, lalu Lantik.',
 };
+/** Pesan basis data yang masih memakai istilah teknis. */
+const ISTILAH: Record<string, string> = {
+  'CADANGAN tanpa kursi utama lain': 'mode cadangan membutuhkan kursi utama lain', 'cakupan di luar entitas kursi': 'cakupan berada di luar PT kursi ini', 'fitur tanpa subcakupan': 'fitur ini tidak memakai cakupan tambahan',
+  'hibah kursi harus dipindah atau diakhiri dulu': 'fitur kursi ini harus dipindah atau dicabut dulu', 'mode tidak sesuai katalog': 'mode ini tidak diizinkan untuk fitur tersebut', 'modul INTI selalu aktif': 'modul data inti selalu aktif',
+  'modul belum boleh go-live': 'modul ini belum bisa diaktifkan', 'pemegang Lantik tidak boleh menyetujui hibah': 'pemegang hak melantik tidak boleh menyetujui pemberian fitur', 'tenant template tidak cocok': 'template ini milik perusahaan lain', 'unit anak beda entitas dari induk': 'unit harus berada di PT yang sama dengan unit di atasnya',
+};
+const kalimat = (s: string) => { const t = ISTILAH[s] ?? rapikan(s); return t.charAt(0).toUpperCase() + t.slice(1) + '.'; };
 /** Pesan galat manusiawi (N10); detail teknis hanya di log server. */
 export function pesanGalat(e: unknown): string {
   const x = e as { code?: string; message?: string };
-  if (x.code === '23514' && x.message) return x.message.charAt(0).toUpperCase() + x.message.slice(1) + '.';
-  if (x.code === '22023' && x.message?.startsWith('isian ')) return x.message.charAt(0).toUpperCase() + x.message.slice(1) + '.';
+  if (x.code === '23514' && x.message) return kalimat(x.message);
+  if (x.code === '22023' && x.message?.startsWith('isian ')) return kalimat(x.message);
   if (x.code && PESAN[x.code]) return PESAN[x.code]!;
   console.error(e);
   return 'Terjadi kendala. Coba lagi; bila berulang, hubungi Admin HRD.';

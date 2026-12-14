@@ -1,4 +1,5 @@
 import { gunzipSync } from 'node:zlib';
+import { namaKolom } from './kata';
 import { GalatIsian } from './sensitif';
 import type { JenisSensitif } from './samar';
 
@@ -38,12 +39,12 @@ export function bacaArchimax(b: Buffer, hariIni: string): Berkas {
     if (!r || typeof r !== 'object') { galat.push({ baris: no, nik: null, pesan: 'bukan data karyawan' }); return; }
     for (const k of Object.keys(r)) if (!DIKENAL.has(k)) asing.add(k);
     const salah: string[] = [], id = teks(r.id, 100), nik = teks(r.employee_code, 50) ?? teks(r.username, 50), nama = teks(r.full_name, 200), jabatan = teks(r.position_title, 200), divisi = teks(r.division_id, 100), mulai = tgl(r.hire_date);
-    if (!id) salah.push('id kosong'); else if (lihatId.has(id)) salah.push('id ganda'); else lihatId.add(id);
-    if (!nik) salah.push('employee_code kosong'); else if (lihatNik.has(nik.toLowerCase())) salah.push('employee_code ganda'); else lihatNik.add(nik.toLowerCase());
-    if (!nama) salah.push('full_name kosong');
-    if (!mulai) salah.push('hire_date tidak sah');
-    if (r.birth_date && !tgl(r.birth_date)) salah.push('birth_date tidak sah');
-    if (r.masa_kontrak_sampai && !tgl(r.masa_kontrak_sampai)) salah.push('masa_kontrak_sampai tidak sah');
+    if (!id) salah.push('nomor data kosong'); else if (lihatId.has(id)) salah.push('nomor data ganda'); else lihatId.add(id);
+    if (!nik) salah.push('NIK karyawan kosong'); else if (lihatNik.has(nik.toLowerCase())) salah.push('NIK karyawan ganda'); else lihatNik.add(nik.toLowerCase());
+    if (!nama) salah.push('nama kosong');
+    if (!mulai) salah.push('tanggal mulai bekerja tidak sah');
+    if (r.birth_date && !tgl(r.birth_date)) salah.push('tanggal lahir tidak sah');
+    if (r.masa_kontrak_sampai && !tgl(r.masa_kontrak_sampai)) salah.push('tanggal akhir kontrak tidak sah');
     else if (mulai && r.masa_kontrak_sampai && tgl(r.masa_kontrak_sampai)! < mulai) salah.push('kontrak berakhir sebelum mulai bekerja');
     if (salah.length) { galat.push({ baris: no, nik, pesan: salah.join('; ') }); return; }
     const status = (teks(r.employment_status) ?? 'active').toLowerCase(), aktif = ['active', 'aktif', 'probation', 'percobaan'].includes(status) && !r.inactive_at && !r.resign_date;
@@ -75,7 +76,7 @@ export function bacaArchimax(b: Buffer, hariIni: string): Berkas {
     });
   });
   const ada = new Set(orang.map((o) => o.id)), putus = orang.filter((o) => o.atasan && !ada.has(o.atasan)).length, habis = orang.filter((o) => o.aktif && o.kontrakSampai && o.kontrakSampai < hariIni).length;
-  if (asing.size) catatan.push(`Kolom yang belum dikenal tetap disimpan di data asal: ${[...asing].slice(0, 12).join(', ')}.`);
+  if (asing.size) catatan.push(`Kolom yang belum dikenal tetap disimpan di data asal: ${[...asing].slice(0, 12).map(namaKolom).join(', ')}.`);
   if (nonaktif) catatan.push(`${nonaktif} karyawan nonaktif: datanya masuk, tanpa hubungan kerja aktif dan tanpa jabatan.`);
   if (putus) catatan.push(`${putus} karyawan punya atasan yang tidak ada di berkas; kursinya dibuat tanpa atasan.`);
   if (habis) catatan.push(`${habis} karyawan aktif dengan kontrak yang sudah lewat tanggalnya.`);

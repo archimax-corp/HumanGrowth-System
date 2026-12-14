@@ -2,7 +2,7 @@
 import { useState, useTransition } from 'react';
 import { objek } from '@/komponen/objek';
 import { simpanTemplate, tambahLabel, terapkanUlang, type BarisUlang } from '../aksi';
-import { tampil } from '@/lib/kata';
+import { namaAturan, tampil } from '@/lib/kata';
 import { Isian, kelompokkan, type Field, type Paket } from '../paket';
 import type { Tpl } from './page';
 
@@ -15,7 +15,7 @@ export function Editor({ tpl, field, hari, label, jenis, bolehUbah }: P) {
         {tpl.map((t) => (
           <li key={t.id} className="kartu p-4" {...objek('template', t.id, t.nama)}>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <p className="min-w-56 flex-1"><strong>{t.nama}</strong> <span className="text-sm text-teks-2">v{t.nomor}</span><span className="block text-sm text-teks-2">{t.jenis_label} · dipakai {t.pemakai.length >= 200 ? '200+' : t.pemakai.length}</span></p>
+              <p className="min-w-56 flex-1"><strong>{t.nama}</strong> <span className="text-sm text-teks-2">Versi {t.nomor}</span><span className="block text-sm text-teks-2">{t.jenis_label} · dipakai {t.pemakai.length >= 200 ? '200+' : t.pemakai.length}</span></p>
               {bolehUbah && <span className="flex flex-wrap gap-1">
                 <Tombol label={`Salin ${t.nama}`} onClick={() => setMode({ t, jenis: 'salin' })}>Salin</Tombol>
                 {!t.bawaan && <Tombol label={`Ubah ${t.nama}`} onClick={() => setMode({ t, jenis: 'ubah' })}>Ubah</Tombol>}
@@ -48,7 +48,7 @@ function Form({ t, baru, field, tutup }: { t: Tpl; baru: boolean; field: Field[]
       mulai(async () => { const r = await simpanTemplate(baru ? null : t.id, kode, nama, t.jenis, nilai); if (r.ok) tutup(); else setPesan(r.pesan); });
     }}>
       {baru && <div className="grid gap-4 sm:grid-cols-2">
-        <label className="grid gap-1 text-sm font-medium">Kode<input required pattern="[A-Z0-9_]{3,40}" title="Huruf besar, angka, garis bawah; 3–40 karakter" value={kode} onChange={(e) => setKode(e.target.value.toUpperCase())} className="isian" /></label>
+        <label className="grid gap-1 text-sm font-medium">Kode untuk impor Excel<input required pattern="[A-Z0-9_]{3,40}" title="Huruf besar, angka, garis bawah; 3–40 karakter" value={kode} onChange={(e) => setKode(e.target.value.toUpperCase())} className="isian" /></label>
         <label className="grid gap-1 text-sm font-medium">Nama<input required value={nama} maxLength={100} onChange={(e) => setNama(e.target.value)} className="isian" /></label></div>}
       {kelompokkan(field).map(([kel, isi]) => (
         <fieldset key={kel}><legend className="font-semibold">{kel}</legend>
@@ -58,7 +58,7 @@ function Form({ t, baru, field, tutup }: { t: Tpl; baru: boolean; field: Field[]
           })}</div></fieldset>
       ))}
       <p aria-live="polite" className="text-sm text-galat">{pesan}</p>
-      <div className="flex justify-end gap-2"><button type="button" className="tombol lapis text-biru" onClick={tutup}>Batal</button><button disabled={sibuk} className="tombol lapis gradasi text-white">{baru ? 'Buat template' : `Simpan sebagai v${t.nomor + 1}`}</button></div>
+      <div className="flex justify-end gap-2"><button type="button" className="tombol lapis text-biru" onClick={tutup}>Batal</button><button disabled={sibuk} className="tombol lapis gradasi text-white">{baru ? 'Buat template' : `Simpan sebagai versi ${t.nomor + 1}`}</button></div>
     </form>
   );
 }
@@ -81,7 +81,7 @@ function Ulang({ t, hari, tutup }: { t: Tpl; hari: string; tutup: () => void }) 
           <div key={h.hubungan_kerja_id} className="rounded-lg bg-permukaan-2 p-3 text-sm">
             <p className="font-medium">{nama(h.hubungan_kerja_id)}{selesai && (h.tersimpan ? ': diterapkan' : ': dilewati, perlu alasan di halaman orangnya')}</p>
             <ul>{h.selisih.map((s) => <li key={s.field}>{s.label}: {tampil(s.lama)} {s.dilewati ? `(tetap; ${s.dilewati === 'MANUAL' ? 'isian manual' : 'periode kontrak'})` : `menjadi ${tampil(s.baru)}`}</li>)}{!h.selisih.length && <li className="text-teks-2">Tidak ada selisih.</li>}</ul>
-            {h.pelanggaran.map((l) => <p key={l.kode} className="text-peringatan">Peringatan {l.kode}: {l.pesan}</p>)}
+            {h.pelanggaran.map((l) => <p key={l.kode} className="text-peringatan">Peringatan, {namaAturan(l.kode).toLowerCase()}: {l.pesan}</p>)}
           </div>
         ))}
         {pesan && <p className="text-sm text-galat">{pesan}</p>}

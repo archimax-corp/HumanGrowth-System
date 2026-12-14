@@ -45,12 +45,12 @@ describe('membaca berkas', () => {
   });
   it('baris salah disebut semua; tanda kosong tidak dianggap isi', () => {
     const r = bacaArchimax(berkas([orang(1), orang(2, { employee_code: '90001' }), orang(3, { hire_date: '2026-02-30' }), orang(4, { full_name: ' ' }), orang(5, { golongan_darah: 'Tidak Tahu', kontak_darurat_nama: '081234567890', kolom_baru: 1 })]), hari);
-    expect(r.galat.map((g) => [g.baris, g.pesan])).toEqual([[2, 'employee_code ganda'], [3, 'hire_date tidak sah'], [4, 'full_name kosong']]);
+    expect(r.galat.map((g) => [g.baris, g.pesan])).toEqual([[2, 'NIK karyawan ganda'], [3, 'tanggal mulai bekerja tidak sah'], [4, 'nama kosong']]);
     const o5 = r.orang.find((o) => o.baris === 5)!;
     expect(o5.profil).toMatchObject({ kontak_darurat_hp: '081234567890' });
     expect(o5.profil).not.toHaveProperty('golongan');
     expect(o5.sensitif.map((s) => s.jenis)).toEqual(['AGAMA', 'DATA_ASAL']);
-    expect(r.catatan.join()).toContain('kolom_baru');
+    expect(r.catatan.join()).toContain('Kolom baru');
   });
   it('kursi: atasan lebih dulu, jabatan sama digabung jadi kuota, lingkaran ditolak', () => {
     const a = orang(1), b = orang(2, { position_title: 'Sales', direct_supervisor_id: a.id }), c = orang(3, { position_title: 'Sales', direct_supervisor_id: a.id });

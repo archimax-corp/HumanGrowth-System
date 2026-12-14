@@ -2,11 +2,11 @@ import type { Metadata } from 'next';
 import { konfirmasiBa } from '@/app/aksi';
 import { objek } from '@/komponen/objek';
 import { denganSesi, konteks } from '@/lib/sesi';
-import { tampil } from '@/lib/kata';
+import { JENIS_JABATAN, namaAturan, rapikan, tampil, tanggal } from '@/lib/kata';
 import { PutusHak, PutusPulih, PutusUsulan, Setujui } from './setujui';
 
 export const metadata: Metadata = { title: 'Tugas' };
-const AKSI: Record<string, string> = { LANTIK: 'Lantik', COPOT: 'Copot', PLT: 'PLT', PLH: 'PLH' };
+const AKSI: Record<string, string> = { LANTIK: 'Lantik', COPOT: 'Copot', PLT: 'Tunjuk Plt.', PLH: 'Tunjuk Plh.' };
 
 export default async function Halaman() {
   const k = await konteks();
@@ -41,7 +41,7 @@ export default async function Halaman() {
         <ul className="mt-4 grid gap-3">
           {d.usulan.map((u) => (
             <li key={u.id} className="kartu flex flex-wrap items-center gap-3 p-4" {...objek('usulan', u.id, `${AKSI[u.aksi]} ${u.kursi}`)}>
-              <p className="min-w-52 flex-1"><strong>{AKSI[u.aksi]}</strong> {u.orang ?? 'orang di luar jangkauan'} pada {u.kursi}<br /><span className="text-sm text-teks-2">Berlaku {u.mulai}</span></p>
+              <p className="min-w-52 flex-1"><strong>{AKSI[u.aksi]}</strong> {u.orang ?? 'orang di luar jangkauan'} pada {u.kursi}<br /><span className="text-sm text-teks-2">Berlaku {tanggal(u.mulai)}</span></p>
               {penyetuju && !u.milik ? <Setujui id={u.id} label={`Setujui ${AKSI[u.aksi]} ${u.kursi}`} /> : <span className="text-sm text-teks-2">Menunggu orang kedua</span>}
             </li>
           ))}
@@ -54,7 +54,7 @@ export default async function Halaman() {
           {d.jenis.map((u) => (
             <li key={u.id} className="kartu flex flex-wrap items-center gap-3 p-4" {...objek('usulan-jenis', u.id, u.nama ?? 'Usulan')}>
               <p className="min-w-52 flex-1"><strong>{u.nama ?? 'Di luar jangkauan'}</strong>: {u.dari ?? 'jenis sekarang'} menjadi {u.ke}<br />
-                <span className="text-sm text-teks-2">Berlaku {u.berlaku} · bukti {u.bukti}{Object.entries(u.alasan ?? {}).map(([a, b]) => ` · ${a}: ${tampil(b.kategori)}, ${b.teks}`)}</span></p>
+                <span className="text-sm text-teks-2">Berlaku {tanggal(u.berlaku)} · bukti {u.bukti}{Object.entries(u.alasan ?? {}).map(([a, b]) => ` · ${namaAturan(a)}: ${tampil(b.kategori)}, ${b.teks}`)}</span></p>
               {atribut && !u.saya ? <PutusUsulan id={u.id} nama={u.nama ?? ''} /> : <span className="text-sm text-teks-2">Menunggu orang kedua</span>}
             </li>))}
         </ul>
@@ -63,7 +63,7 @@ export default async function Halaman() {
         <h2 id="hk" className="text-xl font-semibold">Usulan hak kursi</h2>
         <ul className="mt-4 grid gap-3">{d.hak.map((u) => (
           <li key={u.id} className="kartu flex flex-wrap items-center gap-3 p-4" {...objek('usulan-hak', u.id, u.kursi)}>
-            <p className="min-w-52 flex-1"><strong>{u.kursi}</strong>: {u.isi}<br /><span className="text-sm text-teks-2">Diusulkan {u.pengusul}</span></p>
+            <p className="min-w-52 flex-1"><strong>{u.kursi}</strong>: {rapikan(u.isi)}<br /><span className="text-sm text-teks-2">Diusulkan {u.pengusul}</span></p>
             {u.boleh ? <PutusHak id={u.id} jenis={u.jenis} nama={u.kursi} /> : <span className="text-sm text-teks-2">Menunggu penyetuju lain</span>}
           </li>))}</ul>
       </section>}
@@ -82,7 +82,7 @@ export default async function Halaman() {
           {d.ba.map((b) => (
             <li key={b.id} className="kartu flex flex-wrap items-center gap-3 p-4" {...objek('berita', b.id, `Berita Acara ${b.kursi}`)}>
               <p className="min-w-52 flex-1"><strong>{AKSI[b.aksi]}</strong> {b.orang ?? ''} pada {b.kursi}{b.sk && <> · SK {b.sk}</>}<br />
-                <span className="text-sm text-teks-2">Berlaku {b.berlaku} · dibuat {b.dibuat} WIB · {b.fitur - b.dikecualikan} fitur diserahterimakan{b.dikecualikan > 0 && `, ${b.dikecualikan} tidak untuk ${b.aksi}`}</span></p>
+                <span className="text-sm text-teks-2">Berlaku {tanggal(b.berlaku)} · dibuat {tanggal(b.dibuat)} WIB · {b.fitur - b.dikecualikan} fitur diserahterimakan{b.dikecualikan > 0 && `, ${b.dikecualikan} tidak untuk ${JENIS_JABATAN[b.aksi]}`}</span></p>
               {b.sudah ? <span className="text-sm font-medium text-hijau">Sudah dikonfirmasi</span>
                 : b.pihak && <form action={konfirmasiBa}><input type="hidden" name="id" value={b.id} /><button className="tombol lapis border border-garis text-biru">Konfirmasi</button></form>}
             </li>

@@ -1,5 +1,5 @@
 'use client';
-import { kata } from '@/lib/kata';
+import { kata, namaAturan } from '@/lib/kata';
 
 export type Nilai = string | number | boolean | string[] | null;
 export type Paket = Record<string, Nilai>;
@@ -8,7 +8,7 @@ export type Field = { kode: string; kelompok: string; label: string; tipe: strin
 /** Isian satu field paket; rujukan aturan ("@KODE.kunci") hanya muncul di editor template. */
 export function Isian({ f, v, ubah, disabled, penjelas }: { f: Field; v: Nilai | undefined; ubah: (v: Nilai) => void; disabled?: boolean; penjelas?: string }) {
   const p = { id: 'f-' + f.kode, disabled, 'aria-describedby': penjelas, className: 'isian text-base font-normal disabled:bg-permukaan-2' };
-  if (typeof v === 'string' && v.startsWith('@')) return <input {...p} value={`Dari aturan ${v.slice(1)}`} readOnly disabled />;
+  if (typeof v === 'string' && v.startsWith('@')) return <input {...p} value={`Mengikuti aturan: ${namaAturan(v.slice(1).split('.')[0]!)}`} readOnly disabled />;
   switch (f.tipe) {
     case 'YA_TIDAK': return <select {...p} value={v === true ? 'ya' : v === false ? 'tidak' : ''} onChange={(e) => ubah(e.target.value === '' ? null : e.target.value === 'ya')}><option value="">Kosong</option><option value="ya">Ya</option><option value="tidak">Tidak</option></select>;
     case 'PILIHAN': return <select {...p} value={(v as string) ?? ''} onChange={(e) => ubah(e.target.value || null)}><option value="">Kosong</option>{f.pilihan!.map((x) => <option key={x} value={x}>{kata(x)}</option>)}</select>;

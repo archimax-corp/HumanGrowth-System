@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Ikon } from '@/komponen/ikon';
 import { Wizard } from './wizard';
 import { objek } from '@/komponen/objek';
+import { CAKUPAN, namaFitur } from '@/lib/kata';
 import { denganSesi, konteks } from '@/lib/sesi';
 
 export const metadata: Metadata = { title: 'Beranda' };
@@ -42,9 +43,9 @@ export default async function Beranda() {
         {k.fitur.length ? (
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {k.fitur.map((f) => (
-              <li key={f.kode_fitur + f.cakupan_jenis} className="kartu flex items-start gap-3 p-4" {...objek('fitur', f.kode_fitur, f.kode_fitur)}>
+              <li key={f.kode_fitur + f.cakupan_jenis} className="kartu flex items-start gap-3 p-4" {...objek('fitur', f.kode_fitur, namaFitur(f.kode_fitur))}>
                 <span className="mt-0.5 text-hijau"><Ikon nama="kunci" /></span>
-                <span className="min-w-0"><span className="block font-medium break-all">{f.kode_fitur}</span><span className="text-sm text-teks-2">{f.mode === 'EKSKLUSIF' ? 'Hanya jabatan ini' : f.mode === 'CADANGAN' ? 'Cadangan, sedang aktif' : 'Bersama'}, cakupan {f.cakupan_jenis.toLowerCase()}</span></span>
+                <span className="min-w-0"><span className="block font-medium">{namaFitur(f.kode_fitur)}</span><span className="text-sm text-teks-2">{f.mode === 'EKSKLUSIF' ? 'Hanya jabatan ini' : f.mode === 'CADANGAN' ? 'Cadangan, sedang aktif' : 'Dipegang bersama'}, {CAKUPAN[f.cakupan_jenis]}</span></span>
               </li>
             ))}
           </ul>
