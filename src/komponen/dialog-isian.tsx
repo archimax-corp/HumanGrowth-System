@@ -3,7 +3,7 @@ import { Dialog } from 'radix-ui';
 import { useState, useTransition } from 'react';
 
 export type Bidang = { nama: string; label: string; jenis?: 'teks' | 'angka' | 'tanggal' | 'centang'; pilihan?: { v: string; t: string }[]; awal?: string; wajib?: boolean; min?: number; maks?: number; ket?: string };
-export type Isian = { judul: string; ket?: string; tombol: string; bidang: Bidang[]; kirim: (v: Record<string, string>) => Promise<{ ok: boolean; pesan?: string }> };
+export type Isian = { judul: string; ket?: string; tombol: string; bahaya?: boolean; bidang: Bidang[]; kirim: (v: Record<string, string>) => Promise<{ ok: boolean; pesan?: string }> };
 
 /** Dialog formulir umum; isian tidak hilang saat ditolak. */
 export function DialogIsian({ isi, tutup }: { isi: Isian; tutup: (pesan?: string) => void }) {
@@ -28,7 +28,7 @@ export function DialogIsian({ isi, tutup }: { isi: Isian; tutup: (pesan?: string
                     : <input name={b.nama} type={b.jenis === 'tanggal' ? 'date' : b.jenis === 'angka' ? 'number' : 'text'} defaultValue={b.awal} required={b.wajib !== false} min={b.min} max={b.maks} maxLength={b.jenis ? undefined : (b.maks ?? 200)} className="isian text-base font-normal" />}
                   {b.ket && <span className="text-xs font-normal text-teks-2">{b.ket}</span>}</label>)}
             <p aria-live="assertive" className="text-sm text-galat">{pesan}</p>
-            <div className="flex justify-end gap-2"><Dialog.Close className="tombol lapis text-biru">Batal</Dialog.Close><button disabled={sibuk} className="tombol lapis gradasi text-white">{sibuk ? 'Memproses…' : isi.tombol}</button></div>
+            <div className="flex justify-end gap-2"><Dialog.Close className="tombol lapis text-biru">Batal</Dialog.Close><button disabled={sibuk} className={`tombol lapis text-white ${isi.bahaya ? 'bg-galat' : 'gradasi'}`}>{sibuk ? 'Memproses…' : isi.tombol}</button></div>
           </form>
         </Dialog.Content>
       </Dialog.Portal>

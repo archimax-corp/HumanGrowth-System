@@ -1,5 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { brankasApp } from '@/lib/brankas';
 import { pesanGalat } from '@/lib/db';
 import { KunciMusnah } from '@/lib/kunci';
@@ -54,6 +55,14 @@ export async function simpanProfil(orang: string, isi: Record<string, unknown>) 
     await denganSesi((q) => q('select simpan_profil($1,$2)', [orang, JSON.stringify(isi)]));
     revalidatePath('/karyawan', 'layout');
     return {};
+  });
+}
+export async function hapusOrang(orang: string, nik: string) {
+  return coba(async () => {
+    perlu(UUID.test(orang) && nik);
+    await denganSesi((q) => q('select hapus_orang($1,$2)', [orang, nik]));
+    revalidatePath('/', 'layout');
+    redirect('/karyawan');
   });
 }
 export async function simpanSensitif(orang: string, jenis: JenisSensitif, nilai: string) {

@@ -1,14 +1,15 @@
 'use client';
 import { useState, useTransition } from 'react';
-import { simpanProfil } from '../aksi';
+import { DialogIsian } from '@/komponen/dialog-isian';
+import { hapusOrang, simpanProfil } from '../aksi';
 
 export type DataProfil = { jenis_kelamin: string | null; tanggal_lahir: string | null; tka: boolean; email_pribadi: string | null; telepon_pribadi: string | null; alamat: string | null } & Record<(typeof TEKS)[number][0], string | null> & { status_perkawinan: string | null; jumlah_anak: number | null; jumlah_pasangan: number | null };
 const TEKS = [['nama_panggilan', 'Nama panggilan'], ['tempat_lahir', 'Tempat lahir'], ['kewarganegaraan', 'Kewarganegaraan'], ['pendidikan_terakhir', 'Pendidikan terakhir'], ['nama_institusi', 'Nama institusi'], ['golongan', 'Golongan / grade'], ['nik_lama', 'NIK karyawan lama'], ['id_mesin_absen', 'ID mesin absen'], ['kontak_darurat_nama', 'Nama kontak darurat'], ['kontak_darurat_hp', 'Nomor kontak darurat']] as const;
 const KAWIN = [['BELUM_MENIKAH', 'Belum menikah'], ['MENIKAH', 'Menikah'], ['CERAI_HIDUP', 'Cerai hidup'], ['CERAI_MATI', 'Cerai mati']];
-type Dasar = { nama: string; email_kerja: string | null; telepon_kerja: string | null };
+type Dasar = { nama: string; nik: string; email_kerja: string | null; telepon_kerja: string | null };
 
-export function Profil({ orang, dasar, profil, bolehUbah }: { orang: string; dasar: Dasar; profil: DataProfil | null; bolehUbah: boolean }) {
-  const [pesan, setPesan] = useState(''), [sibuk, mulai] = useTransition();
+export function Profil({ orang, dasar, profil, bolehUbah, bolehHapus }: { orang: string; dasar: Dasar; profil: DataProfil | null; bolehUbah: boolean; bolehHapus: boolean }) {
+  const [pesan, setPesan] = useState(''), [hapus, setHapus] = useState(false), [sibuk, mulai] = useTransition();
   const teks = (name: string, label: string, v: string | null | undefined, type = 'text') => <label className="grid gap-1 text-sm font-medium">{label}<input name={name} type={type} defaultValue={v ?? ''} maxLength={500} className="isian text-base font-normal disabled:bg-permukaan-2" /></label>;
   return (
     <section aria-labelledby="dd">
@@ -34,8 +35,11 @@ export function Profil({ orang, dasar, profil, bolehUbah }: { orang: string; das
           <div className="sm:col-span-2">{teks('alamat_domisili', 'Alamat domisili', (profil as Record<string, unknown> | null)?.alamat_domisili as string | null)}</div>
           <label className="grid gap-1 text-sm font-medium sm:col-span-2">Pengalaman kerja<textarea name="pengalaman_kerja" rows={3} maxLength={2000} defaultValue={((profil as Record<string, unknown> | null)?.pengalaman_kerja as string | null) ?? ''} className="isian text-base font-normal disabled:bg-permukaan-2" /></label>
         </fieldset>
-        {bolehUbah && <div className="mt-4 flex items-center justify-end gap-3"><span aria-live="polite" className="text-sm">{pesan}</span><button disabled={sibuk} className="tombol lapis gradasi text-white">Simpan data diri</button></div>}
+        {bolehUbah && <div className="mt-4 flex flex-wrap items-center justify-end gap-3">{bolehHapus && <button type="button" disabled={sibuk} onClick={() => setHapus(true)} className="tombol lapis mr-auto border border-galat text-galat">Hapus karyawan</button>}<span aria-live="polite" className="text-sm">{pesan}</span><button disabled={sibuk} className="tombol lapis gradasi text-white">Simpan data diri</button></div>}
       </form>
+      {hapus && <DialogIsian tutup={() => setHapus(false)} isi={{ judul: `Hapus ${dasar.nama}?`, tombol: 'Hapus karyawan', bahaya: true, kirim: (v) => hapusOrang(orang, v.nik ?? ''),
+        ket: 'Karyawan ini hilang dari semua daftar, dicopot dari jabatannya, dan tidak bisa masuk lagi. Fotonya dihapus. Riwayat kerja dan catatan audit tetap tersimpan. Penghapusan tidak bisa dibatalkan dari aplikasi. Untuk karyawan yang berhenti bekerja, ubah statusnya menjadi Berhenti.',
+        bidang: [{ nama: 'nik', label: `Ketik NIK ${dasar.nik} untuk melanjutkan` }] }} />}
     </section>
   );
 }

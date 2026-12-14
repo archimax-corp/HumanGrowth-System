@@ -92,9 +92,10 @@ export async function imporJson(f: FormData): Promise<BalasArchimax> {
 export async function ambilFoto(): Promise<{ ok: true; berhasil: number; gagal: number; sisa: boolean } | { ok: false; pesan: string }> {
   try {
     const daftar = await denganSesi((q) => q<{ orang_id: string; url: string }>('select * from foto_menunggu(8)'));
-    const isi = await Promise.all(daftar.map(async (d) => ({ ...d, r: await unduhFoto(d.url).catch(() => null) })));
+    let hilang = false;
+    const isi = await Promise.all(daftar.map(async (d) => ({ ...d, r: await unduhFoto(d.url).catch((e: Error) => { hilang ||= (e.cause as { code?: string } | undefined)?.code === 'ENOTFOUND'; return null; }) })));
     const dapat = isi.filter((x) => x.r);
-    if (daftar.length && !dapat.length) return { ok: false, pesan: 'Penyimpanan foto Archimax tidak terjangkau. Periksa internet, lalu coba lagi.' };
+    if (daftar.length && !dapat.length) return { ok: false, pesan: hilang ? 'Server lama tempat foto Archimax disimpan sudah tidak aktif, jadi fotonya belum bisa disalin. Aktifkan lagi project Supabase lamanya, lalu coba lagi.' : 'Penyimpanan foto Archimax tidak terjangkau. Periksa internet, lalu coba lagi.' };
     await denganSesi(async (q) => { for (const { orang_id, r } of dapat) await q('select simpan_foto($1,$2,$3,$4)', 'isi' in r! ? [orang_id, r.isi, r.tipe, null] : [orang_id, null, null, r!.gagal]); });
     revalidatePath('/karyawan', 'layout');
     return { ok: true, berhasil: dapat.filter((x) => 'isi' in x.r!).length, gagal: dapat.filter((x) => 'gagal' in x.r!).length, sisa: daftar.length > 0 };

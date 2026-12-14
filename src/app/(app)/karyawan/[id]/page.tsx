@@ -59,7 +59,7 @@ export default async function Halaman({ params }: { params: Promise<{ id: string
       {d.penuh ? (
         <>
           <StatusPekerja orang={id} hubungan={d.hubungan} field={d.field} jenis={d.jenis} label={d.label} template={d.template} entitas={d.entitas} bolehUbah={hrd && !sendiri} />
-          <Profil orang={id} dasar={d.orang} profil={d.profil ?? null} bolehUbah={hrd && !sendiri} />
+          <Profil orang={id} dasar={d.orang} profil={d.profil ?? null} bolehUbah={hrd && !sendiri} bolehHapus={admin} />
           {admin && <Akun orang={id} nama={d.orang.nama} akun={d.akun} />}
           <Sensitif orang={id} isi={d.sensitif} sendiri={sendiri} bolehBuka={sendiri || k.peran.includes('DATA_SENSITIF')} bolehUbah={!sendiri && k.peran.includes('DATA_SENSITIF')} />
         </>
