@@ -1,11 +1,12 @@
 # PRD Fase 4: HRMS (Rekrutmen, Kinerja Lanjutan, Pelatihan)
 
 **Produk:** HumanResources System (HRIS · HRMS · HCM, SaaS multi-tenant)
-**Versi dokumen:** 0.8 (draf, Manpower Plan dibangun)
+**Versi dokumen:** 0.9 (draf, Manpower Plan dibangun)
 **Tanggal:** 30 November 2026
 **Patch putaran verifikasi kedua (30 November 2026):** rujukan PRD Fase 0 v0.9; PLT hanya menangguhkan bila efektif; modul uang butuh tiga orang efektif (F1.5).
 **Patch sambungan (30 November 2026):** kode aturan mengikuti F10.11, jenis pengajuan F14.10, daftar DPIA dan kelas retensi F13.5–F13.6, serta versi rujukan diselaraskan lintas PRD. Tanpa fitur atau keputusan baru.
 **Riwayat perubahan:**
+- 0.9 (14 Desember 2026): keputusan pemilik: data pelamar per orang (nama, nomor HP, tautan CV, status tiap tahap) disimpan sekarang, mendahului enkripsi per pelamar, retensi, dan DPIA (M3.5, M3.9) yang tetap terbuka. Tambah daftar program People Development. Migrasi `0024_pelamar_dan_pengembangan.sql`, halaman `/manpower/pelamar` dan `/manpower/pengembangan`.
 - 0.8 (12 Desember 2026): M1.8 sudah ada kodenya (migrasi `0017_manpower_plan.sql`, halaman `/manpower`). Pelamar disimpan sebagai jumlah per permintaan per bulan, bukan baris per orang.
 - 0.7 (12 Desember 2026): tambah M1.8 Manpower Plan. Keputusan pemilik, diteruskan dari sesi kerja aplikasi KPI. Belum ada kodenya.
 - 0.6 (30 November 2026): **Perubahan** mengikuti [audit fitur jabatan](../audit/AUDIT-FITUR-JABATAN-2026-11-30.md) #1, #3, #5, #6, #15, #16, #20, #23, dan Tambahan. Nama fitur mengikuti registri F7.10; langkah berfitur F14.11 dan kursi `CADANGAN`; subcakupan; persona dan kanal fitur khusus tanpa kiosk/proxy; peninjauan buta (M22.8); `LKS_BIPARTIT_WAJIB`, PP/PKB, dan paket pengawas (M22); kode dan kelas retensi disamakan. Kriteria penerimaan 59–64 ditambahkan.
@@ -67,7 +68,7 @@
 - **M1.5** Satu slot kursi hanya boleh punya satu permintaan aktif. Dijaga constraint database, bukan hanya UI.
 - **M1.6** Status: `DRAF → DIAJUKAN → DISETUJUI → DIBUKA → TERISI | DIBATALKAN | DITUNDA`. `TERISI` hanya terjadi lewat Lantik (M7.5).
 - **M1.7** Saat kursi akan kosong, sistem **menyarankan** permintaan (misalnya H-60 akhir kontrak). Saran tidak pernah membuat permintaan otomatis.
-- **M1.8 Manpower Plan (dimajukan dari fase 4):** menu pertama berisi dashboard, permintaan, dan jumlah pelamar per tahap. Tiket lama dari aplikasi KPI #1 masuk sebagai riwayat tanpa kursi dan boleh punya realisasi manual; pengecualian dari M1.1 dan M1.6 ini hanya untuk riwayat impor. Tiket baru wajib memilih kursi. Nama dan nomor HP pelamar tidak disimpan sebelum enkripsi, retensi, dan DPIA (M3.9) siap. Pelamar disimpan sebagai jumlah per permintaan per bulan; sumber per pelamar dan status rinci menunggu data per orang. Hak: `MPP.KELOLA` dan `MPP.LIHAT`, bisa dibatasi per unit. Mengimpor ulang satu tahun mengganti riwayat impor tahun itu saja.
+- **M1.8 Manpower Plan (dimajukan dari fase 4):** menu pertama berisi dashboard, permintaan, dan jumlah pelamar per tahap. Tiket lama dari aplikasi KPI #1 masuk sebagai riwayat tanpa kursi dan boleh punya realisasi manual; pengecualian dari M1.1 dan M1.6 ini hanya untuk riwayat impor. Tiket baru wajib memilih kursi. Pelamar disimpan per orang dan hanya terbaca pemegang `MPP.KELOLA` unit itu; nama, nomor HP, CV, dan keterangan tidak masuk log audit. Enkripsi per pelamar, penghapusan otomatis (M3.5), dan DPIA (M3.9) belum dibangun. Jumlah per permintaan per bulan dihitung dari data orang; permintaan tanpa data orang tetap boleh diisi jumlah saja. Daftar program People Development mengikuti susunan Training Plan Achievement (KPI #4). Hak: `MPP.KELOLA` dan `MPP.LIHAT`, bisa dibatasi per unit. Mengimpor ulang satu tahun mengganti riwayat impor tahun itu saja.
 
 ### M2. Lowongan dan portal karier
 - **M2.1** Lowongan dibuat dari permintaan yang `DISETUJUI`. Satu permintaan `KUOTA` boleh punya satu lowongan untuk banyak slot. Deskripsi diisi otomatis dari profil kursi (uraian tugas, kompetensi M10, sertifikasi wajib M16), lalu bisa diedit dan tidak dikunci.

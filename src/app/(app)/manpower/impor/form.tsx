@@ -34,7 +34,7 @@ export function FormImpor({ unit, ini, sudah }: { unit: { v: string; t: string }
   const a = h && hitung(h.permintaan.map((p, i) => ({ ...p, id: String(i), asal: 'IMPOR', kursi_id: null, versi: '' })), h.permintaan.flatMap((p, i) => p.pelamar.map((c) => ({ ...c, id: String(i) }))), tahun).total;
   return (
     <div className="grid gap-6" aria-busy={sibuk}>
-      <p className="max-w-prose text-teks-2">Pilih berkas Excel Manpower Plan Fulfillment. Berkas dibaca di browser ini saja. Yang dikirim ke aplikasi hanya permintaan dan jumlah pelamar per tahap; nama, nomor HP, dan tautan CV pelamar tidak ikut.</p>
+      <p className="max-w-prose text-teks-2">Pilih berkas Excel Manpower Plan Fulfillment. Berkas dibaca di browser ini saja. Yang masuk ke aplikasi: permintaan dari Master Data, dan pelamar dari dua lembar Pelamar beserta nama, nomor HP, dan tautan CV-nya. Data pelamar hanya terlihat oleh pengelola Manpower Plan. Lembar lain tidak dibuka.</p>
       <div className="grid gap-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
         <label className="grid gap-1 text-sm font-medium">Tahun data<input type="number" min={2000} max={2100} className="isian text-base font-normal" value={tahun} disabled={sibuk} onChange={(e) => { const t = Number(e.target.value); setTahun(t); if (lembar) setH(bacaBerkas(lembar, t)); }} /></label>
         <label className="grid gap-1 text-sm font-medium">Berkas (.xlsx)<input type="file" accept=".xlsx" className="isian text-base font-normal" disabled={sibuk} onChange={(e) => pilih(e.target.files?.[0])} /></label>
@@ -64,7 +64,7 @@ export function FormImpor({ unit, ini, sudah }: { unit: { v: string; t: string }
             );
           })}</ul>
         </section>
-        {ganti > 0 && <p className="rounded-lg bg-wadah-biru p-4 text-di-wadah-biru">Riwayat impor tahun {tahun} ({n(ganti)} permintaan) akan diganti seluruhnya, termasuk perubahan yang dibuat sesudah impor. Permintaan yang dibuat langsung di aplikasi tidak berubah.</p>}
+        {ganti > 0 && <p className="rounded-lg bg-wadah-biru p-4 text-di-wadah-biru">Riwayat impor tahun {tahun} ({n(ganti)} permintaan) akan diganti seluruhnya, termasuk data pelamarnya dan perubahan yang dibuat sesudah impor. Permintaan yang dibuat langsung di aplikasi tidak berubah.</p>}
         <div className="flex justify-end"><button type="button" disabled={!siap || sibuk} onClick={kirim} className="tombol lapis gradasi text-white">{sibuk ? 'Memproses…' : `Masukkan ${n(h.permintaan.length)} permintaan`}</button></div>
       </>}
     </div>

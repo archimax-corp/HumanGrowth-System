@@ -10,6 +10,45 @@ export const DAFTAR_TAHAP = Object.keys(TAHAP) as Tahap[];
 export type Hitungan = Record<Tahap | 'bergabung', number>;
 export const NOL: Hitungan = { masuk: 0, dipanggil: 0, lolos_admin: 0, lolos_int1: 0, lolos_int2: 0, diterima: 0, bergabung: 0 };
 
+// ---------- Pelamar per orang ----------
+export const UNDANGAN = { BELUM: 'Belum diundang', PERLU: 'Perlu diundang', DIUNDANG: 'Telah diundang', TIDAK: 'Tidak diundang' } as const;
+export const ADMINISTRASI = { PROSES: 'Proses', LOLOS: 'Lolos', TIDAK_LOLOS: 'Tidak lolos', LUAR_KOTA: 'Luar kota' } as const;
+export const WAWANCARA = { BELUM: 'Belum ada', PROSES: 'Proses', LOLOS: 'Hadir, lolos', TIDAK_LOLOS: 'Hadir, tidak lolos', REVIEW: 'Hadir, perlu ditinjau', TIDAK_HADIR: 'Tidak hadir', JADWAL_ULANG: 'Jadwal ulang', MUNDUR: 'Mengundurkan diri' } as const;
+export const HASIL = { PROSES: 'Proses', DITERIMA: 'Diterima / bergabung', PELATIHAN: 'Pelatihan / PKWT', MUNDUR: 'Mengundurkan diri', TIDAK_LOLOS: 'Tidak lolos' } as const;
+export const SUMBER = ['Google Drive / Web', 'KitaLulus', 'WhatsApp', 'CS / Referensi', 'JobStreet / Glints', 'Lainnya'];
+export type StatusPelamar = { undangan: keyof typeof UNDANGAN; administrasi: keyof typeof ADMINISTRASI; wawancara1: keyof typeof WAWANCARA; wawancara2: keyof typeof WAWANCARA; hasil: keyof typeof HASIL };
+export type OrangBerkas = StatusPelamar & { bulan: string; nama: string; hp: string | null; posisi: string | null; sumber: string | null; bulan_gabung: string | null; cv: string | null; catatan: string | null };
+export type Pelamar = OrangBerkas & { id: string; versi: string; permintaan: string; tiket: string; unit: string; jabatan: string };
+
+const TIDAK_LANJUT = ['TIDAK_LOLOS', 'TIDAK_HADIR', 'MUNDUR'];
+const ATURAN: { tahap: Tahap; isi: keyof StatusPelamar; lanjut: string[]; berhenti: string[] }[] = [
+  { tahap: 'dipanggil', isi: 'undangan', lanjut: ['DIUNDANG'], berhenti: ['TIDAK'] }, { tahap: 'lolos_admin', isi: 'administrasi', lanjut: ['LOLOS'], berhenti: ['TIDAK_LOLOS'] },
+  { tahap: 'lolos_int1', isi: 'wawancara1', lanjut: ['LOLOS'], berhenti: TIDAK_LANJUT }, { tahap: 'lolos_int2', isi: 'wawancara2', lanjut: ['LOLOS'], berhenti: TIDAK_LANJUT },
+  { tahap: 'diterima', isi: 'hasil', lanjut: ['DITERIMA', 'PELATIHAN'], berhenti: TIDAK_LANJUT },
+];
+/** Tahap yang dicapai satu pelamar; tahap sesudah berhenti tidak dihitung. Aturannya sama dengan mpp_hitung() di database. */
+export function tahapPelamar(o: StatusPelamar): { capai: Tahap[]; berhenti: boolean } {
+  const capai: Tahap[] = ['masuk'];
+  for (const a of ATURAN) {
+    if (a.berhenti.includes(o[a.isi])) return { capai, berhenti: true };
+    if (a.lanjut.includes(o[a.isi])) capai.push(a.tahap);
+  }
+  return { capai, berhenti: false };
+}
+export const PROGRES = { ...TAHAP, berhenti: 'Tidak lanjut' } as const;
+export const progres = (o: StatusPelamar): keyof typeof PROGRES => { const t = tahapPelamar(o); return t.berhenti ? 'berhenti' : t.capai.at(-1)!; };
+
+// ---------- People Development ----------
+export const JENIS_PROGRAM = { RENCANA: 'Sesuai rencana', TAMBAHAN: 'Tambahan' } as const;
+export const PELAKSANAAN = { TERJADWAL: 'Terjadwal', PROSES: 'Berjalan', TERLAKSANA: 'Terlaksana', TERLAKSANA_MUNDUR: 'Terlaksana, jadwal mundur', DITUNDA: 'Ditunda', DIBATALKAN: 'Dibatalkan', TIDAK_TERLAKSANA: 'Tidak terlaksana' } as const;
+export const KATEGORI_PROGRAM = ['Onboarding karyawan baru', 'Pengembangan kepemimpinan', 'Komunikasi dan soft skill', 'Self leadership', 'Pelatihan teknis', 'SOP, K3, dan kepatuhan'], PENYELENGGARA = ['Internal (Human Growth)', 'Internal (unit / HOD)', 'Eksternal / vendor', 'Sertifikasi / lembaga'];
+export type Program = { id: string; versi: string; nama: string; kategori: string | null; jenis: keyof typeof JENIS_PROGRAM; unit_id: string | null; unit: string | null; sasaran: string | null; penyelenggara: string | null; persetujuan: Status; pelaksanaan: keyof typeof PELAKSANAAN; tanggal_rencana: string; tanggal_realisasi: string | null; target_peserta: number; hadir: number | null; bukti: string | null; catatan: string | null };
+/** Training Plan Achievement: program rencana yang disetujui dan terlaksana sesuai jadwal, dibanding semua program rencana yang disetujui. */
+export function capaianProgram(d: Pick<Program, 'jenis' | 'persetujuan' | 'pelaksanaan'>[]) {
+  const r = d.filter((x) => x.jenis === 'RENCANA' && x.persetujuan === 'DISETUJUI');
+  return { rencana: r.length, terlaksana: r.filter((x) => x.pelaksanaan === 'TERLAKSANA').length };
+}
+
 export type Kelompok = keyof typeof KELOMPOK;
 export type Status = keyof typeof STATUS;
 type Dasar = { tiket: string; bulan: string; bulan_target: string | null; bulan_selesai: string | null; unit: string; kelompok: Kelompok; jabatan: string; tingkat: string | null; lokasi: string | null; alasan: string | null; sumber: string | null; jumlah: number; status: Status; target: number; realisasi_manual: number | null; catatan: string | null };
@@ -52,25 +91,25 @@ export type Hasil = ReturnType<typeof hitung>;
 
 // ---------- Pembaca berkas ----------
 export type Lembar = { sheet: string; data: unknown[][] };
-export type TiketBerkas = Dasar & { pelamar: (Hitungan & { bulan: string })[] };
+export type TiketBerkas = Dasar & { pelamar: (Hitungan & { bulan: string })[]; orang: OrangBerkas[] };
 export type HasilBaca = { target: number | null; permintaan: TiketBerkas[]; unit: { nama: string; kelompok: Kelompok | null; jumlah: number }[]; masalah: string[]; catatan: string[] };
 export const LEMBAR = ['Master Data', 'Pelamar Departemen (HOD)', 'Pelamar Bisnis Unit (HBU)'] as const;
 
-type Arti = 'lanjut' | 'berhenti' | null;
-// null = belum ada keputusan. Nilai di luar daftar tidak ditebak: tidak dihitung, dan disebut di pratinjau.
-const ARTI: { kolom: RegExp; tahap: Tahap; arti: Record<string, Arti> }[] = [
-  { kolom: /^status undangan/i, tahap: 'dipanggil', arti: { 'telah diundang': 'lanjut', 'perlu diundang': null, 'belum diundang': null, 'tidak diundang': 'berhenti' } },
-  { kolom: /^hasil administrasi/i, tahap: 'lolos_admin', arti: { lolos: 'lanjut', 'tidak lolos': 'berhenti', 'luar kota': null, proses: null } },
-  { kolom: /^interview tahap 1/i, tahap: 'lolos_int1', arti: { 'hadir - lolos': 'lanjut', 'hadir - tidak lolos': 'berhenti', 'hadir - perlu review': null, 'tidak hadir': 'berhenti', reschedule: null, 'mengundurkan diri': 'berhenti', proses: null } },
-  { kolom: /^interview tahap 2/i, tahap: 'lolos_int2', arti: { 'hadir - lolos': 'lanjut', 'hadir - tidak lolos': 'berhenti', 'hadir - perlu review': null, 'tidak hadir': 'berhenti', reschedule: null, 'mengundurkan diri': 'berhenti', proses: null } },
-  { kolom: /^finalisasi/i, tahap: 'diterima', arti: { 'diterima / join': 'lanjut', 'training / pkwt': 'lanjut', 'mengundurkan diri': 'berhenti', 'tidak lolos': 'berhenti', proses: null } },
+const ARTI_WAWANCARA = { '': 'BELUM', 'hadir - lolos': 'LOLOS', 'hadir - tidak lolos': 'TIDAK_LOLOS', 'hadir - perlu review': 'REVIEW', 'tidak hadir': 'TIDAK_HADIR', reschedule: 'JADWAL_ULANG', 'mengundurkan diri': 'MUNDUR', proses: 'PROSES' };
+// Kunci '' = sel kosong. Nilai di luar daftar tidak ditebak: disimpan sebagai belum ada keputusan, dan disebut di pratinjau.
+const ARTI: { kolom: RegExp; isi: keyof StatusPelamar; label: string; arti: Record<string, string> }[] = [
+  { kolom: /^status undangan/i, isi: 'undangan', label: 'Undangan', arti: { '': 'BELUM', 'telah diundang': 'DIUNDANG', 'perlu diundang': 'PERLU', 'belum diundang': 'BELUM', 'tidak diundang': 'TIDAK' } },
+  { kolom: /^hasil administrasi/i, isi: 'administrasi', label: 'Administrasi', arti: { '': 'PROSES', lolos: 'LOLOS', 'tidak lolos': 'TIDAK_LOLOS', 'luar kota': 'LUAR_KOTA', proses: 'PROSES' } },
+  { kolom: /^interview tahap 1/i, isi: 'wawancara1', label: 'Wawancara 1', arti: ARTI_WAWANCARA }, { kolom: /^interview tahap 2/i, isi: 'wawancara2', label: 'Wawancara 2', arti: ARTI_WAWANCARA },
+  { kolom: /^finalisasi/i, isi: 'hasil', label: 'Hasil akhir', arti: { '': 'PROSES', 'diterima / join': 'DITERIMA', 'training / pkwt': 'PELATIHAN', 'mengundurkan diri': 'MUNDUR', 'tidak lolos': 'TIDAK_LOLOS', proses: 'PROSES' } },
 ];
+const PANJANG = { nama: 200, hp: 60, posisi: 200, sumber: 100, cv: 2000, catatan: 2000 };
 const STATUS_BERKAS: Record<string, Status> = { '': 'MENUNGGU', pending: 'MENUNGGU', disetujui: 'DISETUJUI', ditolak: 'DITOLAK' };
 const KELOMPOK_BERKAS: Record<string, Kelompok> = { departement: 'DEPARTEMEN', departemen: 'DEPARTEMEN', 'bisnis unit': 'BISNIS_UNIT' };
 
 const teks = (v: unknown) => { const s = v == null ? '' : String(v).trim(); return s === '-' || s.startsWith('#') ? '' : s; };
 
-/** Hasilnya hanya angka per tiket per bulan. Nama, nomor HP, tautan CV, dan keterangan pelamar tidak pernah keluar dari fungsi ini. */
+/** Hasilnya per tiket: angka per bulan dan data tiap pelamar. Daftar masalah dan catatan tidak pernah menyebut nama orang. */
 export function bacaBerkas(lembar: Lembar[], tahun: number): HasilBaca {
   const masalah: string[] = [], asing = new Map<string, number>();
   const ambil = <K extends string>(nama: string, kolom: Record<K, RegExp>) => {
@@ -106,26 +145,27 @@ export function bacaBerkas(lembar: Lembar[], tahun: number): HasilBaca {
     if (u) unit.set(u, { nama: u, kelompok: lama?.kelompok ?? kelompok, jumlah: (lama?.jumlah ?? 0) + 1 });
     tiket.set(nomor.toLowerCase(), {
       tiket: nomor, bulan: b ?? '', bulan_target: bulan(v('bulan_target'), no, 'bulan target'), bulan_selesai: bulan(v('bulan_selesai'), no, 'bulan selesai'), unit: u, kelompok: kelompok ?? 'DEPARTEMEN', jabatan, tingkat: v('tingkat') || null, lokasi: v('lokasi') || null,
-      alasan: v('alasan') || null, sumber: v('sumber') || null, jumlah: bulat(v('jumlah'), no, 'jumlah permintaan') ?? 0, status: status ?? 'MENUNGGU', target: bulat(v('target'), no, 'jumlah target') ?? 0, realisasi_manual: bulat(v('manual'), no, 'realisasi manual'), catatan: v('catatan') || null, pelamar: [],
+      alasan: v('alasan') || null, sumber: v('sumber') || null, jumlah: bulat(v('jumlah'), no, 'jumlah permintaan') ?? 0, status: status ?? 'MENUNGGU', target: bulat(v('target'), no, 'jumlah target') ?? 0, realisasi_manual: bulat(v('manual'), no, 'realisasi manual'), catatan: v('catatan') || null, pelamar: [], orang: [],
     });
   }
   let tanpaGabung = 0;
-  for (const nama of LEMBAR.slice(1)) for (const { no, v } of ambil(nama, { tiket: /^nomor tiket/i, lead: /^bulan lead/i, nama: /^nama lengkap/i, gabung: /^bulan realisasi/i, ...(Object.fromEntries(ARTI.map((a) => [a.tahap, a.kolom])) as Record<Tahap, RegExp>) })) {
+  for (const nama of LEMBAR.slice(1)) for (const { no, v } of ambil(nama, { tiket: /^nomor tiket/i, lead: /^bulan lead/i, nama: /^nama lengkap/i, gabung: /^bulan realisasi/i, hp: /^no\.? ?hp/i, posisi: /^posisi/i, sumber: /^sumber/i, cv: /^link cv/i, catatan: /^keterangan/i, ...(Object.fromEntries(ARTI.map((a) => [a.isi, a.kolom])) as Record<keyof StatusPelamar, RegExp>) })) {
     if (!v('tiket') && !v('nama')) continue;
     const t = tiket.get(v('tiket').toLowerCase()), lead = bulan(v('lead'), no, 'bulan lead'), gabung = bulan(v('gabung'), no, 'bulan bergabung');
     if (!t) { masalah.push(`${no}: ${v('tiket') ? `tiket ${v('tiket')} tidak ada di Master Data` : 'nomor tiket kosong'}.`); continue; }
     if (!v('lead')) masalah.push(`${no}: bulan lead kosong.`);
+    if (!v('nama')) masalah.push(`${no}: nama pelamar kosong.`);
+    for (const [k, n] of Object.entries(PANJANG)) if (v(k as keyof typeof PANJANG).length > n) masalah.push(`${no}: ${k} lebih dari ${n} huruf.`);
     if (!lead) continue;
     const di = (b: string) => { let c = t.pelamar.find((x) => x.bulan === b); if (!c) t.pelamar.push(c = { ...NOL, bulan: b }); return c; };
-    const c = di(lead);
-    c.masuk++;
-    let terima = false;
-    for (const a of ARTI) {
-      const s = v(a.tahap).toLowerCase(), arti = s ? a.arti[s] : null;
-      if (arti === undefined) { const k = `${TAHAP[a.tahap]}: "${v(a.tahap)}"`; asing.set(k, (asing.get(k) ?? 0) + 1); continue; }
-      if (arti === 'berhenti') { terima = false; break; } // tahap sesudah berhenti tidak dihitung
-      if (arti === 'lanjut') { c[a.tahap]++; terima = a.tahap === 'diterima'; }
-    }
+    const c = di(lead), status = Object.fromEntries(ARTI.map((a) => {
+      const kode = a.arti[v(a.isi).toLowerCase()];
+      if (!kode) { const k = `${a.label}: "${v(a.isi)}"`; asing.set(k, (asing.get(k) ?? 0) + 1); }
+      return [a.isi, kode ?? a.arti['']];
+    })) as StatusPelamar;
+    t.orang.push({ ...status, bulan: lead, nama: v('nama'), hp: v('hp') || null, posisi: v('posisi') || null, sumber: v('sumber') || null, bulan_gabung: gabung, cv: v('cv') || null, catatan: v('catatan') || null });
+    const { capai } = tahapPelamar(status), terima = capai.includes('diterima');
+    for (const k of capai) c[k]++;
     if (terima && gabung) di(gabung).bergabung++; else if (terima) tanpaGabung++;
   }
   const atas = lembar.find((l) => l.sheet.trim() === 'Master Data')?.data.slice(0, 12).find((b) => b.some((x) => /^target kpi/i.test(teks(x))));

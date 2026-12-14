@@ -13,7 +13,7 @@ export default async function Halaman({ searchParams }: { searchParams: Promise<
   const baris = hitung(d.p, d.c, tahun).daftar.map(({ p, c, target, realisasi }) => ({ id: p.id, tiket: p.tiket, unit: p.unit, jabatan: p.jabatan, bulan: p.bulan, status: p.status, jumlah: p.jumlah, target, realisasi, pelamar: c.masuk }));
   return (
     <div className="mx-auto grid max-w-6xl gap-6">
-      <Kepala judul="Permintaan karyawan" tahun={tahun} ada={ada} impor={hak.seluruh}>{hak.kelola && <Tambah kursi={d.kursi} hari={d.hari} />}</Kepala>
+      <Kepala judul="Permintaan karyawan" tahun={tahun} ada={ada} hak={hak}>{hak.kelola && <Tambah kursi={d.kursi} hari={d.hari} />}</Kepala>
       <Daftar baris={baris} />
     </div>
   );

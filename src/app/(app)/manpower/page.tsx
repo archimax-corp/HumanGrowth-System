@@ -16,7 +16,7 @@ export default async function Halaman({ searchParams }: { searchParams: Promise<
   const angka = [['Permintaan', h.total.permintaan], ['Target', h.total.target], ['Realisasi', h.total.realisasi], ['Pelamar', h.total.pelamar], ['Dipanggil', h.total.dipanggil], ['Diterima', h.total.diterima]] as const;
   return (
     <div className="mx-auto grid max-w-6xl gap-6">
-      <Kepala judul="Manpower Plan" tahun={tahun} ada={ada} impor={hak.seluruh} />
+      <Kepala judul="Manpower Plan" tahun={tahun} ada={ada} hak={hak} />
       {!h.daftar.length ? <div className="kartu grid justify-items-start gap-3 p-6"><h2 className="text-xl font-semibold">Belum ada permintaan karyawan di tahun {tahun}</h2>
         <p className="max-w-prose text-teks-2">{hak.kelola ? 'Tambahkan permintaan satu per satu, atau masukkan riwayat dari berkas Excel Manpower Plan.' : 'Angka muncul sesudah HRD mencatat permintaan.'}</p>
         {hak.kelola && <div className="flex flex-wrap gap-2"><Link href="/manpower/permintaan" className="tombol lapis gradasi text-white">Tambah permintaan</Link>{hak.seluruh && <Link href="/manpower/impor" className="tombol lapis border border-garis text-biru">Impor dari Excel</Link>}</div>}</div>

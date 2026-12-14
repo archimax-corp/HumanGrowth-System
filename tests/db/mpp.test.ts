@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ADMINISTRASI, HASIL, jumlahkan, NOL, tahapPelamar, UNDANGAN, WAWANCARA, type StatusPelamar } from '@/lib/mpp';
 import { dbBaru, kode, masuk, sebagai, tenantContoh, type Contoh, type Pengguna } from './bantu';
 
 let db: Awaited<ReturnType<typeof dbBaru>>, A: Contoh, B: Contoh;
@@ -83,8 +84,55 @@ describe('manpower plan', () => {
     await q1(A.hrdO, 'select mpp_simpan($1,$2,$3)', [r.id, r.v, isi(null, { jabatan: 'Nama baru' })]);
     expect((await baris('select jabatan, unit_id from mpp_permintaan where permintaan_id=$1', [r.id]))[0]).toEqual({ jabatan: 'Nama baru', unit_id: A.toko });
   });
+  const pelamar = (permintaan: string, x: object = {}) => JSON.stringify({ permintaan, bulan: '2026-03-01', nama: 'Calon Rahasia', hp: '0811-rahasia', undangan: 'DIUNDANG', administrasi: 'LOLOS', wawancara1: 'LOLOS', wawancara2: 'BELUM', hasil: 'PROSES', cv: 'https://rahasia.invalid', ...x });
+  it('data pelamar: angka dasbor mengikuti orangnya, hanya pengelola yang membaca', async () => {
+    const a = await buat(A.hrdO, A.kStaf), b = await buat(A.hrdO, A.kStaf), angkaDb = async (id: string) => await baris('select bulan::text, masuk, lolos_int1, diterima, bergabung from mpp_pelamar where permintaan_id=$1 order by bulan', [id]);
+    const o = await q1(A.hrdO, 'select mpp_orang_simpan(null,null,$1)', [pelamar(a)]), versi = async () => q1(A.hrdO, 'select diubah_pada::text from mpp_orang where pelamar_id=$1', [o]), v = await versi();
+    expect(await angkaDb(a)).toEqual([{ bulan: '2026-03-01', masuk: 1, lolos_int1: 1, diterima: 0, bergabung: 0 }]);
+    expect(await sebagai(db.url, A.mgr, (q) => q('select 1 from mpp_orang'))).toEqual([]); // MPP.LIHAT: hanya angka
+    expect(await sebagai(db.url, A.mgr, (q) => q('select 1 from mpp_pelamar where permintaan_id=$1', [a]))).toHaveLength(1);
+    expect(await sebagai(db.url, B.hrdO, (q) => q('select 1 from mpp_orang'))).toEqual([]);
+    expect(await kode(q1(A.mgr, 'select mpp_orang_simpan(null,null,$1)', [pelamar(a)]))).toBe('42501');
+    expect(await kode(q1(B.hrdO, 'select mpp_orang_simpan(null,null,$1)', [pelamar(a)]))).toBe('23514');
+    expect(await kode(q1(B.hrdO, 'select mpp_orang_hapus($1)', [o]))).toBe('23514');
+    expect(await kode(q1(A.hrdO, 'select mpp_catat($1,$2,$3)', [a, '2026-03-01', angka(9)]))).toBe('23514');
+    // pindah permintaan: angka kedua permintaan ikut berubah
+    await q1(A.hrdO, 'select mpp_orang_simpan($1,$2,$3)', [o, v, pelamar(b, { wawancara2: 'LOLOS', hasil: 'DITERIMA', bulan_gabung: '2026-04-01' })]);
+    expect(await angkaDb(a)).toEqual([]);
+    expect(await angkaDb(b)).toEqual([{ bulan: '2026-03-01', masuk: 1, lolos_int1: 1, diterima: 1, bergabung: 0 }, { bulan: '2026-04-01', masuk: 0, lolos_int1: 0, diterima: 0, bergabung: 1 }]);
+    expect(await kode(q1(A.hrdO, 'select mpp_orang_simpan($1,$2,$3)', [o, v, pelamar(b)]))).toBe('23514'); // versi basi
+    // permintaan yang hanya punya angka tidak boleh tertimpa satu nama
+    await q1(A.hrdO, 'select mpp_catat($1,$2,$3)', [a, '2026-03-01', angka(9)]);
+    expect(await kode(q1(A.hrdO, 'select mpp_orang_simpan(null,null,$1)', [pelamar(a)]))).toBe('23514');
+    await q1(A.hrdO, 'select mpp_orang_hapus($1)', [o]);
+    expect(await angkaDb(b)).toEqual([]);
+  });
+  it('impor pelamar: hitungan database sama dengan hitungan aplikasi untuk semua gabungan status', async () => {
+    const k = <T extends object>(x: T) => Object.keys(x) as (keyof T)[], orang: (StatusPelamar & { bulan: string; nama: string })[] = [];
+    for (const undangan of k(UNDANGAN)) for (const administrasi of k(ADMINISTRASI)) for (const wawancara1 of k(WAWANCARA)) for (const wawancara2 of k(WAWANCARA)) for (const hasil of k(HASIL)) orang.push({ undangan, administrasi, wawancara1, wawancara2, hasil, bulan: '2024-08-01', nama: 'Calon Rahasia' });
+    const p = JSON.parse(berkas(A.toko, 1, { tiket: 'ORANG-1', bulan: '2024-08-01', orang }));
+    expect(await q1(A.hrdO, 'select mpp_impor(2024,$1)', [JSON.stringify(p)])).toBe(1);
+    const harap = jumlahkan(orang.map((o) => { const c = { ...NOL }; for (const t of tahapPelamar(o).capai) c[t]++; return c; }));
+    expect((await baris(`select masuk, dipanggil, lolos_admin, lolos_int1, lolos_int2, diterima, bergabung from mpp_pelamar join mpp_permintaan using (tenant_id, permintaan_id) where tiket='ORANG-1'`))).toEqual([harap]);
+  });
+  it('People Development: program semua unit terbaca pemegang lihat, hanya pengelola yang mengubah', async () => {
+    const isi = (unit: string | null, x: object = {}) => JSON.stringify({ nama: 'Pelatihan Uji', jenis: 'RENCANA', unit, persetujuan: 'DISETUJUI', pelaksanaan: 'TERJADWAL', tanggal_rencana: '2026-05-01', target_peserta: 5, catatan: 'kendala rahasia', ...x });
+    const semua = await q1(A.hrdO, 'select mpp_program_simpan(null,null,$1)', [isi(null)]), pusat = await q1(A.hrdO, 'select mpp_program_simpan(null,null,$1)', [isi(A.pusat)]);
+    expect((await sebagai(db.url, A.mgr, (q) => q('select program_id id from mpp_program'))).map((x) => x.id)).toEqual([semua]);
+    expect(await sebagai(db.url, B.hrdO, (q) => q('select 1 from mpp_program'))).toEqual([]);
+    expect(await kode(q1(A.mgr, 'select mpp_program_simpan(null,null,$1)', [isi(A.toko)]))).toBe('42501');
+    expect(await kode(q1(A.mgr, 'select mpp_program_hapus($1)', [semua]))).toBe('42501');
+    expect(await kode(q1(B.hrdO, 'select mpp_program_hapus($1)', [semua]))).toBe('23514');
+    expect(await kode(q1(A.hrdO, 'select mpp_program_simpan(null,null,$1)', [isi(B.toko)]))).toBe('23514');
+    const v = await q1(A.hrdO, 'select diubah_pada::text from mpp_program where program_id=$1', [pusat]);
+    await q1(A.hrdO, 'select mpp_program_simpan($1,$2,$3)', [pusat, v, isi(A.pusat, { pelaksanaan: 'TERLAKSANA', tanggal_realisasi: '2026-05-02', hadir: 4 })]);
+    expect(await kode(q1(A.hrdO, 'select mpp_program_simpan($1,$2,$3)', [pusat, v, isi(A.pusat)]))).toBe('23514');
+    await q1(A.hrdO, 'select mpp_program_hapus($1)', [pusat]);
+    expect(await baris('select 1 from mpp_program where program_id=$1', [pusat])).toEqual([]);
+  });
   it('catatan bebas tidak masuk log audit', async () => {
     expect((await baris(`select count(*)::int n from audit.log a where a::text like '%mpp_permintaan%'`))[0].n).toBeGreaterThan(0);
-    expect((await baris(`select count(*)::int n from audit.log a where a::text like '%kendala rahasia%'`))[0].n).toBe(0);
+    expect((await baris(`select count(*)::int n from audit.log a where a::text like '%mpp_orang%'`))[0].n).toBeGreaterThan(0);
+    expect((await baris(`select count(*)::int n from audit.log a where a::text ~* 'kendala rahasia|calon rahasia|0811-rahasia|rahasia.invalid'`))[0].n).toBe(0);
   });
 });

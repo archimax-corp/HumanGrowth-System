@@ -48,13 +48,13 @@ Yang tidak ada di berkas Archimax dan ditebak: nama divisi dan jenis kontrak. Ke
 
 ## Manpower Plan
 
-Dasbor pemenuhan permintaan karyawan, daftar permintaan, dan jumlah pelamar per tahap seleksi.
+Dasbor pemenuhan permintaan karyawan, daftar permintaan, data pelamar per orang beserta progres seleksinya, dan daftar program People Development.
 
 1. Super Admin menyalakan modul **REKRUTMEN** untuk perusahaan itu. Perusahaan baru hanya punya modul inti.
 2. Fitur awal memberi Manajer HRD hak mengelola dan Direktur Utama hak melihat. Jabatan lain diberi lewat **Fitur jabatan**, bisa dibatasi per unit.
 3. Riwayat lama dimasukkan di **Manpower, Impor** dari berkas Excel Manpower Plan Fulfillment. Unit tujuannya harus sudah ada di struktur.
 
-Berkas dibaca di browser. Yang dikirim hanya permintaan dan jumlah pelamar per tahap; nama, nomor HP, dan CV pelamar tidak ikut dan belum bisa disimpan di aplikasi ini. Mengimpor tahun yang sama lagi mengganti riwayat impor tahun itu, termasuk perubahan sesudahnya. Permintaan yang dibuat di aplikasi tidak tersentuh.
+Berkas dibaca di browser. Yang dikirim hanya permintaan dan isi dua lembar pelamar (termasuk nama, nomor HP, dan tautan CV). Data pelamar hanya terbaca pemegang hak kelola Manpower Plan dan tidak masuk log audit. Mengimpor tahun yang sama lagi mengganti riwayat impor tahun itu, termasuk data pelamar dan perubahan sesudahnya. Permintaan yang dibuat di aplikasi tidak tersentuh.
 
 ## Mengembangkan
 

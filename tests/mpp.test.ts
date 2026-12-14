@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bacaBerkas, hitung, type Catatan, type Permintaan } from '../src/lib/mpp';
+import { bacaBerkas, capaianProgram, hitung, progres, type Catatan, type Permintaan } from '../src/lib/mpp';
 
 // Data rekaan; tata letak mengikuti berkas Manpower Plan Fulfillment.
 const MASTER = ['No.', 'Nomor Tiket Permintaan (Auto Acak)', 'Bulan Masuk Permintaan (Berita Acara)', 'Bulan Target Pemenuhan', 'Bulan Selesai / Terakhir Join', 'Nama Departemen / Bisnis Unit', 'Kode Unit', 'Kelompok HOD / HBU', 'Bidang Usaha', 'Nama Jabatan yang Dibutuhkan', 'Tingkat Jabatan', 'Lokasi Kerja / Cabang', 'Alasan Kebutuhan Karyawan', 'Jumlah Permintaan MPP', 'Status Persetujuan Pengajuan', 'Jumlah Target MPP', 'Realisasi Manual (Opsional Override)', 'Sumber Kanal Utama', 'Catatan & Kendala Rekrutmen'];
@@ -18,8 +18,16 @@ describe('berkas Manpower Plan', () => {
     [orang('T-1', 'Januari', [U, L, H, H, D], 'Februari'), orang('t-1', 'Januari', [U, L, 'HADIR - TIDAK LOLOS', H, D], 'Februari'), orang('T-1', 'Februari', ['Belum Diundang', 'Proses', null, null, 'PROSES'])],
     [orang('T-2', 'Maret', [U, L, H, H, 'TRAINING / PKWT'], 'April'), orang('T-3', 'Maret', [U, 'Nilai Aneh', null, null, null])],
   ), 2026);
-  it('identitas pelamar tidak ikut keluar dari pembacaan', () => {
-    expect(JSON.stringify(h)).not.toMatch(/rahasia|0812|contoh/i);
+  it('data tiap pelamar ikut tiketnya; pratinjau tidak menyebut orangnya', () => {
+    expect(h.permintaan.map((p) => p.orang.length)).toEqual([3, 1, 1]);
+    expect(h.permintaan[0]!.orang[0]).toEqual({ bulan: '2026-01-01', nama: 'Pelamar Rahasia', hp: expect.stringMatching(/^0812/), posisi: null, sumber: null, undangan: 'DIUNDANG', administrasi: 'LOLOS', wawancara1: 'LOLOS', wawancara2: 'LOLOS', hasil: 'DITERIMA', bulan_gabung: '2026-02-01', cv: 'https://cv.contoh/rahasia', catatan: 'keterangan rahasia' });
+    expect(h.permintaan[0]!.orang.map(progres)).toEqual(['diterima', 'berhenti', 'masuk']);
+    expect(h.permintaan[2]!.orang[0]).toMatchObject({ administrasi: 'PROSES', wawancara1: 'BELUM' });
+    expect(JSON.stringify([h.masalah, h.catatan, h.unit])).not.toMatch(/rahasia|0812|contoh/i);
+  });
+  it('pencapaian People Development: hanya rencana yang disetujui dan tepat jadwal', () => {
+    const p = (jenis: 'RENCANA' | 'TAMBAHAN', persetujuan: 'DISETUJUI' | 'MENUNGGU', pelaksanaan: 'TERLAKSANA' | 'TERLAKSANA_MUNDUR' | 'TERJADWAL') => ({ jenis, persetujuan, pelaksanaan });
+    expect(capaianProgram([p('RENCANA', 'DISETUJUI', 'TERLAKSANA'), p('RENCANA', 'DISETUJUI', 'TERLAKSANA_MUNDUR'), p('RENCANA', 'MENUNGGU', 'TERLAKSANA'), p('TAMBAHAN', 'DISETUJUI', 'TERLAKSANA'), p('RENCANA', 'DISETUJUI', 'TERJADWAL')])).toEqual({ rencana: 3, terlaksana: 1 });
   });
   it('tiket cadangan dilewati, target KPI terbaca, nilai asing disebut', () => {
     expect(h.masalah).toEqual([]);

@@ -2,10 +2,10 @@ import type { Bidang } from '@/komponen/dialog-isian';
 import { ALASAN, BULAN, KELOMPOK, STATUS, TINGKAT, type Permintaan } from '@/lib/mpp';
 
 export type Opsi = { v: string; t: string }[];
-const opsi = (o: Record<string, string>): Opsi => Object.entries(o).map(([v, t]) => ({ v, t }));
+export const opsi = (o: Record<string, string>): Opsi => Object.entries(o).map(([v, t]) => ({ v, t }));
 /** Bulan dari setahun sebelum sampai setahun sesudah. */
 export const pilihanBulan = (pusat: string): Opsi => [-1, 0, 1].flatMap((g) => BULAN.map((b, i) => { const t = Number(pusat.slice(0, 4)) + g; return { v: `${t}-${String(i + 1).padStart(2, '0')}-01`, t: `${b} ${t}` }; }));
-const dengan = (daftar: string[], ada?: string | null): Opsi => [...new Set(ada ? [ada, ...daftar] : daftar)].map((x) => ({ v: x, t: x }));
+export const dengan = (daftar: string[], ada?: string | null): Opsi => [...new Set(ada ? [ada, ...daftar] : daftar)].map((x) => ({ v: x, t: x }));
 
 export function borang(kursi: Opsi, hari: string, p?: Permintaan): Bidang[] {
   const bulan = pilihanBulan(p?.bulan ?? hari);
