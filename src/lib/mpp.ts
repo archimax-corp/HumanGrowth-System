@@ -84,11 +84,12 @@ export function jumlahkan(c: Hitungan[]): Hitungan {
   return r;
 }
 /**
- * Permintaan dipilih menurut tahun bulan permintaannya. Per bulan: permintaan dan target pada bulan permintaan, pelamar pada bulan lamaran,
+ * Rentang = satu tahun, atau daftar tanggal pertama tiap bulan. Permintaan dipilih menurut bulan permintaannya. Per bulan: permintaan dan target pada bulan permintaan, pelamar pada bulan lamaran,
  * realisasi pada bulan mulai bekerja. Karena itu jumlah realisasi per bulan bisa lebih kecil daripada totalnya.
  */
-export function hitung(semua: Permintaan[], catatan: Catatan[], tahun: number) {
-  const di = (b: string) => Number(b.slice(0, 4)) === tahun, per = Map.groupBy(catatan, (c) => c.id), setuju = new Set(semua.filter((p) => p.status === 'DISETUJUI').map((p) => p.id));
+export function hitung(semua: Permintaan[], catatan: Catatan[], rentang: number | string[]) {
+  const deret = typeof rentang === 'number' ? BULAN.map((_, i) => `${rentang}-${String(i + 1).padStart(2, '0')}-01`) : rentang;
+  const di = (b: string) => deret.includes(b), per = Map.groupBy(catatan, (c) => c.id), setuju = new Set(semua.filter((p) => p.status === 'DISETUJUI').map((p) => p.id));
   const daftar = semua.filter((p) => di(p.bulan)).map((p) => { const c = jumlahkan(per.get(p.id) ?? []); return { p, c, ...resmi(p, c.diterima) }; });
   const angka = (d: typeof daftar): Angka => d.reduce((a, x) => ({ permintaan: a.permintaan + x.p.jumlah, target: a.target + x.target, realisasi: a.realisasi + x.realisasi, pelamar: a.pelamar + x.c.masuk, dipanggil: a.dipanggil + x.c.dipanggil, diterima: a.diterima + x.c.diterima }),
     { permintaan: 0, target: 0, realisasi: 0, pelamar: 0, dipanggil: 0, diterima: 0 });
@@ -98,8 +99,8 @@ export function hitung(semua: Permintaan[], catatan: Catatan[], tahun: number) {
     unit: [...Map.groupBy(daftar, (x) => x.p.unit)].map(([label, d]) => ({ label, ...angka(d) })).sort((a, b) => b.target - a.target || a.label.localeCompare(b.label, 'id')),
     kelompok: kelompok.map((x) => ({ label: x.label, ...angka(x.d) })),
     tahap: DAFTAR_TAHAP.map((t) => { const [d, b] = kelompok.map((x) => jumlahkan(x.d.map((y) => y.c))[t]) as [number, number]; return { label: TAHAP[t], departemen: d, bisnis: b, jumlah: d + b }; }),
-    bulan: BULAN.map((label, i) => {
-      const b = `${tahun}-${String(i + 1).padStart(2, '0')}-01`, c = catatan.filter((x) => x.bulan === b), a = angka(daftar.filter((x) => x.p.bulan === b)), j = jumlahkan(c);
+    bulan: deret.map((b) => {
+      const label = BULAN[Number(b.slice(5, 7)) - 1]!, c = catatan.filter((x) => x.bulan === b), a = angka(daftar.filter((x) => x.p.bulan === b)), j = jumlahkan(c);
       return { label, permintaan: a.permintaan, target: a.target, realisasi: jumlahkan(c.filter((x) => setuju.has(x.id))).bergabung, pelamar: j.masuk, dipanggil: j.dipanggil, diterima: j.diterima };
     }),
   };

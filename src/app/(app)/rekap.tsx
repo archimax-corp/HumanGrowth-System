@@ -4,6 +4,7 @@ import { objek } from '@/komponen/objek';
 import type { Kueri } from '@/lib/db';
 import { tanggal } from '@/lib/kata';
 import { capaianProgram, DAFTAR_TAHAP, efektivitas, hitung, rasio, TAHAP } from '@/lib/mpp';
+import { bulanRentang, labelRentang, type Rentang } from '@/lib/rentang';
 import { ambilBatch, ambilCatatan, ambilPermintaan, ambilProgram } from './manpower/data';
 
 type Angka = { karyawan: number; formasi: number; kosong: number; usulan: number; kontrak: number; hari: string };
@@ -13,7 +14,7 @@ const KONTRAK = `from hubungan_kerja_versi v join hari_ini_entitas_saya() h on h
   where v.dicatat_sampai = 'infinity' and v.status not in ('CALON','BERHENTI') and v.paket ->> 'tanggal_selesai' between h.hari::text and (h.hari + 60)::text`;
 
 /** Semua kueri lewat RLS: HRD mendapat seluruh perusahaan, jabatan lain hanya jangkauannya. */
-export async function ambilRekap(q: Kueri, hrd: boolean, mpp: boolean) {
+export async function ambilRekap(q: Kueri, hrd: boolean, mpp: boolean, r: Rentang) {
   // Orang tanpa data hubungan kerja tetap dihitung; yang berhenti atau masih calon tidak.
   const orang = `s as materialized (select * from status_kepegawaian_saya((select array_agg(orang_id) from orang))),
     o as materialized (select orang_id from orang x where not exists (select 1 from s where s.orang_id = x.orang_id) or exists (select 1 from s where s.orang_id = x.orang_id and s.status not in ('CALON','BERHENTI')))`;
@@ -31,14 +32,16 @@ export async function ambilRekap(q: Kueri, hrd: boolean, mpp: boolean) {
   const jenis = await q<Baris>(`with ${orang} select coalesce(j.label, 'Belum diisi') label, count(distinct o.orang_id)::int n from o left join s on s.orang_id = o.orang_id and s.status not in ('CALON','BERHENTI') left join jenis_dasar j on j.kode = s.jenis_dasar group by 1 order by 2 desc, 1`);
   const kontrak = hrd ? await q<{ id: string; nama: string; selesai: string }>(`select v.orang_id id, (select o.nama from orang o where o.orang_id = v.orang_id) nama, v.paket ->> 'tanggal_selesai' selesai ${KONTRAK} order by 3, 2 limit 4`) : [];
   if (!mpp) return { a: a!, unit, jenis, kontrak, mpp: null };
-  const tahun = Number(a!.hari.slice(0, 4)), h = hitung(await ambilPermintaan(q), await ambilCatatan(q), tahun), program = await ambilProgram(q), di = (x: string) => Number(x.slice(0, 4)) === tahun;
+  const deret = bulanRentang(r), p = await ambilPermintaan(q), c = await ambilCatatan(q), h = hitung(p, c, deret), program = await ambilProgram(q), jabatan = new Map(p.map((x) => [x.id, x.jabatan]));
+  // Alur memakai bulan lamaran, bukan bulan permintaan, supaya pelamar untuk permintaan lama tetap terhitung.
+  const pelamar = c.filter((x) => deret.includes(x.bulan) && jabatan.has(x.id));
   const tahap = DAFTAR_TAHAP.map((t) => {
-    const posisi = [...Map.groupBy(h.daftar.filter((x) => x.c[t]), (x) => x.p.jabatan)].map(([label, d]) => ({ label, n: d.reduce((s, x) => s + x.c[t], 0) })).sort((x, y) => y.n - x.n || x.label.localeCompare(y.label, 'id'));
+    const posisi = [...Map.groupBy(pelamar.filter((x) => x[t]), (x) => jabatan.get(x.id)!)].map(([label, d]) => ({ label, n: d.reduce((s, x) => s + x[t], 0) })).sort((x, y) => y.n - x.n || x.label.localeCompare(y.label, 'id'));
     return { label: TAHAP[t], n: posisi.reduce((s, x) => s + x.n, 0), posisi };
   });
   return { a: a!, unit, jenis, kontrak, mpp: {
-    tahun, tahap, total: h.total, bulan: h.bulan, menunggu: h.daftar.filter((x) => x.p.status === 'MENUNGGU').length,
-    program: capaianProgram(program.filter((x) => di(x.tanggal_rencana))), hasil: efektivitas((await ambilBatch(q)).filter((x) => di(x.bulan))),
+    tahun: Number(r.sampai.slice(0, 4)), label: labelRentang(r), tahap, total: h.total, bulan: h.bulan.map((b, i) => ({ ...b, tahun: deret[i]!.slice(0, 4) })), tunggu: p.filter((x) => x.status === 'MENUNGGU'),
+    program: capaianProgram(program.filter((x) => x.tanggal_rencana >= r.dari && x.tanggal_rencana <= r.sampai)), hasil: efektivitas((await ambilBatch(q)).filter((x) => deret.includes(x.bulan))),
     jadwal: program.filter((x) => x.pelaksanaan === 'TERJADWAL' && x.persetujuan !== 'DITOLAK' && x.tanggal_rencana >= a!.hari).reverse().slice(0, 3),
   } };
 }
@@ -70,7 +73,7 @@ const Cincin = ({ bagian }: { bagian: number }) => (
 
 function Alur({ m }: { m: Mpp }) {
   return (
-    <Kartu id="ar" judul="Alur rekrutmen" ket={`Pelamar yang sampai di tiap tahap, tahun ${m.tahun}`} href={`/manpower?tahun=${m.tahun}`}>
+    <Kartu id="ar" judul="Alur rekrutmen" ket={`Pelamar yang sampai di tiap tahap, ${m.label}`} href={`/manpower?tahun=${m.tahun}`}>
       <div className="overflow-x-auto pb-3" tabIndex={0} role="region" aria-label="Tahap rekrutmen">
         <ol className="grid min-w-[37rem] grid-cols-6 gap-x-1">
           {m.tahap.map((t, i) => (
@@ -88,15 +91,15 @@ function Alur({ m }: { m: Mpp }) {
           ))}
         </ol>
       </div>
-      {!m.tahap[0]!.n && <p className="text-sm text-teks-2">Belum ada pelamar tahun ini.</p>}
+      {!m.tahap[0]!.n && <p className="text-sm text-teks-2">Tidak ada pelamar dalam rentang ini.</p>}
     </Kartu>
   );
 }
 
 function Pemenuhan({ m }: { m: Mpp }) {
-  const { target, realisasi } = m.total, puncak = Math.max(1, ...m.bulan.flatMap((b) => [b.target, b.realisasi])), bagian = Math.min(1, rasio(m.total));
+  const { target, realisasi } = m.total, puncak = Math.max(1, ...m.bulan.flatMap((b) => [b.target, b.realisasi])), bagian = Math.min(1, rasio(m.total)), lintas = m.bulan[0]!.tahun !== m.bulan.at(-1)!.tahun;
   return (
-    <Kartu id="pk" judul="Pemenuhan karyawan" ket={`Realisasi dibanding target ${m.tahun}`} href={`/manpower?tahun=${m.tahun}`} taut="Lihat laporan" className="xl:col-span-2">
+    <Kartu id="pk" judul="Pemenuhan karyawan" ket={`Realisasi dibanding target, ${m.label}`} href={`/manpower?tahun=${m.tahun}`} taut="Lihat laporan" className="xl:col-span-2">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <dl className="grid gap-2">{([['Target', target, ''], ['Realisasi', realisasi, 'text-grafik-3'], ['Sisa', Math.max(0, target - realisasi), 'text-grafik-2']] as const).map(([l, v, w]) => (
           <div key={l}><dt className="text-sm text-teks-2">{l}</dt><dd className={`text-lg font-semibold leading-tight tabular-nums ${w}`}>{n(v)} orang</dd></div>))}</dl>
@@ -110,14 +113,15 @@ function Pemenuhan({ m }: { m: Mpp }) {
       </div>
       <div className="mt-auto grid gap-2 border-t border-garis-tipis pt-4">
         <ul className="flex gap-4 text-xs text-teks-2"><li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm bg-grafik-2" />Target</li><li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm bg-grafik-3" />Mulai bekerja</li></ul>
-        <ul className="grid h-28 grid-cols-12 gap-1">{m.bulan.map((b) => (
-          <li key={b.label} title={`${b.label}: target ${n(b.target)}, mulai bekerja ${n(b.realisasi)}`} className="flex min-w-0 flex-col">
-            <span className="sr-only">{b.label}: target {n(b.target)}, mulai bekerja {n(b.realisasi)}</span>
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Target dan mulai bekerja per bulan"><ul className={`grid gap-1 ${lintas ? 'h-32' : 'h-28'}`} style={{ gridTemplateColumns: `repeat(${m.bulan.length}, minmax(${m.bulan.length > 12 ? '2rem' : '0'}, 1fr))` }}>{m.bulan.map((b, i) => (
+          <li key={b.tahun + b.label} title={`${b.label} ${b.tahun}: target ${n(b.target)}, mulai bekerja ${n(b.realisasi)}`} className="relative flex min-w-0 flex-col">
+            <span className="sr-only">{b.label} {b.tahun}: target {n(b.target)}, mulai bekerja {n(b.realisasi)}</span>
             <span aria-hidden className="flex flex-1 items-end justify-center gap-0.5 border-b border-garis-tipis">
               <span className="w-full max-w-3 rounded-t bg-grafik-2" style={{ height: `${(b.target / puncak) * 100}%` }} /><span className="w-full max-w-3 rounded-t bg-grafik-3" style={{ height: `${(b.realisasi / puncak) * 100}%` }} />
             </span>
-            <span aria-hidden className="pt-1 text-center text-xs text-teks-2"><span className="sm:hidden">{b.label[0]}</span><span className="hidden sm:inline">{b.label.slice(0, 3)}</span></span>
-          </li>))}</ul>
+            <span aria-hidden className="pt-1 text-center text-xs text-teks-2"><span className="sm:hidden">{b.label[0]}</span><span className="hidden sm:inline">{b.label.slice(0, 3)}</span>{lintas && <span className="block h-4 leading-4">{i === 0 || b.label === 'Januari' ? b.tahun : ''}</span>}</span>
+          </li>))}</ul></div>
+        <p className="text-xs text-teks-2">Rekrutmen dicatat per bulan, jadi bulan yang tersentuh rentang dihitung penuh.</p>
       </div>
     </Kartu>
   );
@@ -127,7 +131,7 @@ function Training({ m }: { m: Mpp }) {
   const { program: p, hasil: h } = m;
   const meter = [{ label: 'Program terlaksana', a: p.terlaksana, b: p.rencana, satuan: 'program', kosong: 'Belum ada rencana' }, { label: 'Peserta mencapai standar', a: h.lulus, b: h.dinilai, satuan: 'peserta', kosong: 'Belum ada penilaian' }];
   return (
-    <Kartu id="tr" judul="Training" ket={`Pencapaian rencana dan efektivitas ${m.tahun}`} href={`/manpower/pengembangan?tahun=${m.tahun}`}>
+    <Kartu id="tr" judul="Training" ket={`Pencapaian rencana dan efektivitas, ${m.label}`} href={`/manpower/pengembangan?tahun=${m.tahun}`}>
       <dl className="grid gap-5 sm:grid-cols-2">{meter.map((x) => (
         <div key={x.label} className="grid gap-1.5">
           <dt className="text-sm text-teks-2">{x.label}</dt>
@@ -171,7 +175,7 @@ function Unit({ d }: { d: Baris[] }) {
 function Tindak({ d }: { d: Data }) {
   const { a, mpp, kontrak } = d, isi: { href: string; ikon: NamaIkon; judul: string; ket: string }[] = [
     ...(a.usulan ? [{ href: '/tugas', ikon: 'tugas' as const, judul: `${n(a.usulan)} usulan jabatan`, ket: 'Menunggu keputusan' }] : []),
-    ...(mpp?.menunggu ? [{ href: `/manpower/permintaan?tahun=${mpp.tahun}`, ikon: 'rencana' as const, judul: `${n(mpp.menunggu)} permintaan karyawan`, ket: 'Menunggu persetujuan' }] : []),
+    ...(mpp?.tunggu.length ? [{ href: `/manpower/permintaan?tahun=${mpp.tunggu[0]!.bulan.slice(0, 4)}`, ikon: 'rencana' as const, judul: `${n(mpp.tunggu.length)} permintaan karyawan`, ket: 'Menunggu persetujuan' }] : []),
     ...kontrak.map((x) => ({ href: `/karyawan/${x.id}`, ikon: 'orang' as const, judul: x.nama, ket: `Kontrak berakhir ${tanggal(x.selesai)}` })),
     ...(a.kontrak > kontrak.length ? [{ href: '/karyawan', ikon: 'orang' as const, judul: `${n(a.kontrak - kontrak.length)} kontrak lain`, ket: 'Berakhir dalam 60 hari' }] : []),
     ...(mpp?.jadwal ?? []).map((x) => ({ href: `/manpower/pengembangan?tahun=${x.tanggal_rencana.slice(0, 4)}`, ikon: 'kalender' as const, judul: x.nama, ket: `Training ${tanggal(x.tanggal_rencana)}` })),
