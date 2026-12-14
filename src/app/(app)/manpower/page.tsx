@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { hitung, rasio } from '@/lib/mpp';
+import { hitung, KELOMPOK, rasio } from '@/lib/mpp';
 import { denganSesi } from '@/lib/sesi';
 import { ambilCatatan, ambilPermintaan, hakMpp, hariIni, pilihTahun } from './data';
 import { PerBulan, PerUnit, TahapSeleksi } from './grafik';
-import { Kepala, UbahTarget } from './kepala';
+import { Kepala, SaringDasbor, UbahTarget } from './kepala';
+import { opsi } from './permintaan/borang';
 
 export const metadata: Metadata = { title: 'Manpower Plan' };
 const persen = (x: number) => `${(Math.round(x * 1000) / 10).toLocaleString('id-ID')}%`;
@@ -12,11 +13,15 @@ const persen = (x: number) => `${(Math.round(x * 1000) / 10).toLocaleString('id-
 export default async function Halaman({ searchParams }: { searchParams: Promise<Record<string, unknown>> }) {
   const hak = await hakMpp();
   const d = await denganSesi(async (q) => ({ p: await ambilPermintaan(q), c: await ambilCatatan(q), target: Number((await q<{ t: string }>('select target t from mpp_target'))[0]?.t ?? 0.85), hari: await hariIni(q) }));
-  const { tahun, ada } = pilihTahun((await searchParams).tahun, d.p, d.hari), h = hitung(d.p, d.c, tahun), kpi = rasio(h.total);
+  const s = await searchParams, { tahun, ada } = pilihTahun(s.tahun, d.p, d.hari), setahun = d.p.filter((p) => Number(p.bulan.slice(0, 4)) === tahun);
+  const kelompok = setahun.some((p) => p.kelompok === s.kelompok) ? String(s.kelompok) : '', sekelompok = setahun.filter((p) => !kelompok || p.kelompok === kelompok), unit = sekelompok.some((p) => p.unit === s.unit) ? String(s.unit) : '';
+  // Tanpa batas tahun di sini: orang yang bergabung tahun ini bisa berasal dari permintaan tahun lalu.
+  const p = d.p.filter((x) => (!kelompok || x.kelompok === kelompok) && (!unit || x.unit === unit)), ikut = new Set(p.map((x) => x.id)), h = hitung(p, d.c.filter((c) => ikut.has(c.id)), tahun), kpi = rasio(h.total);
   const angka = [['Permintaan', h.total.permintaan], ['Target', h.total.target], ['Realisasi', h.total.realisasi], ['Pelamar', h.total.pelamar], ['Dipanggil', h.total.dipanggil], ['Diterima', h.total.diterima]] as const;
   return (
     <div className="mx-auto grid max-w-6xl gap-6">
       <Kepala judul="Manpower Plan" tahun={tahun} ada={ada} hak={hak} />
+      {setahun.length > 0 && <SaringDasbor kelompok={kelompok} unit={unit} pilihan={{ kelompok: opsi(KELOMPOK), unit: [...new Set(sekelompok.map((x) => x.unit))].sort((a, b) => a.localeCompare(b, 'id')) }} />}
       {!h.daftar.length ? <div className="kartu grid justify-items-start gap-3 p-6"><h2 className="text-xl font-semibold">Belum ada permintaan karyawan di tahun {tahun}</h2>
         <p className="max-w-prose text-teks-2">{hak.kelola ? 'Tambahkan permintaan satu per satu, atau masukkan riwayat dari berkas Excel Manpower Plan.' : 'Angka muncul sesudah HRD mencatat permintaan.'}</p>
         {hak.kelola && <div className="flex flex-wrap gap-2"><Link href="/manpower/permintaan" className="tombol lapis gradasi text-white">Tambah permintaan</Link>{hak.seluruh && <Link href="/manpower/impor" className="tombol lapis border border-garis text-biru">Impor dari Excel</Link>}</div>}</div>
@@ -29,7 +34,7 @@ export default async function Halaman({ searchParams }: { searchParams: Promise<
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">{angka.map(([l, v]) => <div key={l} className="flex flex-col-reverse"><dt className="text-sm text-teks-2">{l}</dt><dd className="text-3xl font-semibold">{v.toLocaleString('id-ID')}</dd></div>)}</dl>
         </div>
         <PerBulan d={h.bulan} />
-        <PerUnit id="pu" judul="Per unit" d={h.unit} className="lg:row-span-2" />
+        <PerUnit id="pu" judul="Per unit" d={h.unit} cari className="lg:row-span-2" />
         <PerUnit id="pk" judul="Departemen dan bisnis unit" d={h.kelompok} />
         <TahapSeleksi d={h.tahap} />
       </div>}

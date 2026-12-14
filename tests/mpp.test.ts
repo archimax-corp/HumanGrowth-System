@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bacaBerkas, capaianProgram, hitung, progres, type Catatan, type Permintaan } from '../src/lib/mpp';
+import { bacaBerkas, bacaHasil, bacaProgram, capaianProgram, hitung, lulus, progres, skor, terlemah, type Catatan, type Permintaan } from '../src/lib/mpp';
 
 // Data rekaan; tata letak mengikuti berkas Manpower Plan Fulfillment.
 const MASTER = ['No.', 'Nomor Tiket Permintaan (Auto Acak)', 'Bulan Masuk Permintaan (Berita Acara)', 'Bulan Target Pemenuhan', 'Bulan Selesai / Terakhir Join', 'Nama Departemen / Bisnis Unit', 'Kode Unit', 'Kelompok HOD / HBU', 'Bidang Usaha', 'Nama Jabatan yang Dibutuhkan', 'Tingkat Jabatan', 'Lokasi Kerja / Cabang', 'Alasan Kebutuhan Karyawan', 'Jumlah Permintaan MPP', 'Status Persetujuan Pengajuan', 'Jumlah Target MPP', 'Realisasi Manual (Opsional Override)', 'Sumber Kanal Utama', 'Catatan & Kendala Rekrutmen'];
@@ -55,5 +55,54 @@ describe('berkas Manpower Plan', () => {
     for (const x of ['bukan nama bulan', 'bukan angka bulat', 'tidak dikenal', 'kembar', 'unit kosong', 'T-404 tidak ada', 'nomor tiket kosong', 'baris 3']) expect(s).toContain(x);
     expect(s).not.toContain('Rahasia');
     expect(bacaBerkas([], 2026).masalah).toHaveLength(3);
+  });
+});
+
+describe('berkas Training Plan Achievement', () => {
+  const KEPALA = ['No.', 'Kode Program (Auto)', 'Bulan Rencana', 'Nama Program Pengembangan', 'Kategori Training', 'Jenis Rencana', 'Unit / Sasaran', 'Kelompok', 'Kursi Jabatan Sasaran', 'Penyelenggara', 'Status Persetujuan', 'Rencana / Jadwal Teks', 'Tgl Rencana Mulai', 'Tgl Realisasi Aktual', 'Status Pelaksanaan', 'Target Peserta', 'Realisasi Hadir', '% Kehadiran', 'Link Batch KPI #5', 'Bukti / Lampiran Pendukung', 'Catatan & Detail Temuan'];
+  const baris = (x: Record<number, unknown> = {}) => Object.assign([1, 'P-1', 'Mei', 'Kelas Uji', 'Kategori Sendiri', 'Planned (Sesuai Rencana)', 'Semua Unit', null, null, 'INTERNAL (HUMAN GROWTH)', 'Approve', null, new Date('2026-05-04T00:00:00Z'), null, 'Terjadwal', 10, null, 0, '-', null, null], x);
+  const baca = (...b: unknown[][]) => bacaProgram([{ sheet: 'Master Data', data: [['Judul'], KEPALA, ...b] }]);
+  it('isi disamakan dengan pilihan aplikasi; baris cadangan dilewati', () => {
+    const h = baca(baris(), baris({ 5: 'Ad-Hoc (Tambahan)', 6: 'Unit A', 10: null, 13: new Date('2026-05-06T00:00:00Z'), 14: 'Terlaksana (Reschedule)', 16: 8, 18: 'tdu05202601' }), [3, 'P-3']);
+    expect(h.masalah).toEqual([]);
+    expect(h.unit).toEqual([{ nama: 'Semua Unit', jumlah: 1 }, { nama: 'Unit A', jumlah: 1 }]);
+    expect(h.program[0]).toMatchObject({ nama: 'Kelas Uji', kategori: 'Kategori Sendiri', penyelenggara: 'Internal (Human Growth)', jenis: 'RENCANA', persetujuan: 'DISETUJUI', pelaksanaan: 'TERJADWAL', tanggal_rencana: '2026-05-04', tanggal_realisasi: null, target_peserta: 10, hadir: null, kode_batch: null });
+    expect(h.program[1]).toMatchObject({ jenis: 'TAMBAHAN', persetujuan: 'MENUNGGU', pelaksanaan: 'TERLAKSANA_MUNDUR', tanggal_realisasi: '2026-05-06', hadir: 8, kode_batch: 'TDU05202601' });
+  });
+  it('kesalahan disebut barisnya; berkas lain ditolak', () => {
+    const s = baca(baris({ 3: null, 6: null, 12: 'awal Mei', 14: 'Entah', 15: 1.5 })).masalah.join('\n');
+    for (const x of ['baris 3', 'nama program kosong', 'unit sasaran kosong', 'tanggal rencana', '"Entah" tidak dikenal', 'bukan angka bulat']) expect(s).toContain(x);
+    expect(bacaProgram([{ sheet: 'Master Data', data: [['Kode Batch Training']] }]).masalah).toHaveLength(1);
+  });
+});
+
+describe('berkas Training Effectiveness', () => {
+  const BATCH = ['No.', 'Kode Batch Training', 'No. Laporan / Dokumen', 'Bulan Pelaksanaan', 'Nama Program Pelatihan', 'Kloter / Batch', 'Kategori Training', 'Tanggal Pelaksanaan', 'Penyelenggara / Trainer', 'Lokasi / Metode', 'Tujuan Pelatihan', 'Standar Peningkatan Kompetensi', 'Target KPI (%)'];
+  const ORANG = ['No.', 'Kode Batch Training', 'Nama Program', 'Kloter', 'Bulan', 'Nama Lengkap Peserta', 'Departemen / Bisnis Unit', 'Kelompok', 'Kursi Jabatan', 'Pre-Test', 'Post-Test', 'Peningkatan', 'Status Standar', 'Level 1: Reaksi', 'Level 3: Perilaku', 'Level 4: Hasil KPI Unit', 'Catatan / Tindak Lanjut'];
+  const NILAI = ['Kode Batch', 'No.', 'Nama Lengkap Peserta', ...['Pre', 'Post'].flatMap((t) => ['Budaya Kerja', 'Perilaku & Disiplin', 'Sistem Kerja & SOP', 'Logbook & Scrum', 'Kesiapan Peran'].map((a) => `${t}: ${a}`))];
+  const batch = (kode: unknown, x: Record<number, unknown> = {}) => Object.assign([1, kode, 'D-1', 'Mei', 'Kelas Uji', 'A', 'soft skill dan leadership', new Date('2026-05-04T00:00:00Z'), 'Human Growth', null, null, null, 0.85], x);
+  const orang = (kode: unknown, nama: unknown = 'Peserta Rahasia') => [1, kode, null, null, null, nama, 'Unit A', null, 'Staf', null, null, null, 'Ya', 'Teks bebas', null, null, null];
+  const nilai = (kode: unknown, pre: unknown[], post: unknown[], nama = 'Peserta Rahasia') => [kode, 1, nama, ...pre, ...post];
+  const lima = (n: number) => [n, n, n, n, n], kosong = [null, null, null, null, null];
+  const baca = (m: unknown[][], o: unknown[][], n: unknown[][], min = 75) => bacaHasil([{ sheet: 'Master Data', data: [BATCH, ...m] }, { sheet: 'Peserta Training', data: [ORANG, ...o] },
+    { sheet: 'Parameter Pre & Post Test', data: [['Min Post-Test', min], ['Bobot', 0.2, 0.2, 0.2, 0.25, 0.15, 1, 0.2, 0.2, 0.2, 0.25, 0.15, 1], NILAI, ...n] }]);
+  it('peserta ikut batchnya dengan nilai dari baris yang sejajar', () => {
+    const h = baca([batch('tdu05202601')], [orang('TDU05202601'), orang('TDU05202601')], [nilai('TDU05202601', lima(60), lima(80)), nilai('TDU05202601', kosong, kosong)]);
+    expect(h.masalah).toEqual([]);
+    expect(h.batch[0]).toMatchObject({ kode: 'TDU05202601', bulan: '2026-05-01', tanggal: '4 Mei 2026', kategori: 'Soft Skill & Leadership', target: 0.85 });
+    expect(h.batch[0]!.peserta.map((p) => [p.pre, p.post, p.reaksi])).toEqual([[lima(60), lima(80), 'Teks bebas'], [null, null, 'Teks bebas']]);
+  });
+  it('aturan lulus mengikuti rumus berkas', () => {
+    expect(skor([80, 80, 80, 60, 100])).toBe(78);
+    expect(lulus(lima(60), lima(75))).toBe(true); // C ke B, tepat di batas
+    expect(lulus(lima(60), lima(74.9))).toBe(false);
+    expect(lulus(lima(75), lima(79))).toBe(false); // naik nilai, jenjang tetap
+    expect(lulus(lima(60), null)).toBeNull();
+    expect(terlemah([80, 70, 90, 70, 95])).toBe('Perilaku, disiplin, dan mindset');
+  });
+  it('kesalahan disebut barisnya, tanpa nama peserta', () => {
+    const s = baca([batch('TANPA-TAHUN', { 3: 'Mai' }), batch('TDU05202601')], [orang('TDU09202699'), orang('TDU05202601'), orang('TDU05202601')], [nilai('TDU09202699', lima(1), lima(1)), nilai('TDU05202601', [1, 2, null, 4, 5], lima(101)), nilai('TDU05202601', lima(1), lima(1), 'Orang Rahasia Lain')], 70).masalah.join('\n');
+    for (const x of ['tidak memuat bulan dan tahun', 'bukan nama bulan', 'TDU09202699 tidak ada', 'belum lengkap lima aspek', 'angka 0 sampai 100', 'milik peserta lain', 'nilai lulus berbeda']) expect(s).toContain(x);
+    expect(s).not.toMatch(/rahasia/i);
   });
 });

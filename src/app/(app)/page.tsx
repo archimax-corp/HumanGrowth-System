@@ -1,56 +1,30 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Ikon } from '@/komponen/ikon';
-import { Wizard } from './wizard';
-import { objek } from '@/komponen/objek';
-import { CAKUPAN, namaFitur } from '@/lib/kata';
+import { tanggal } from '@/lib/kata';
 import { denganSesi, konteks } from '@/lib/sesi';
+import { ambilRekap, Rekap } from './rekap';
+import { Wizard } from './wizard';
 
 export const metadata: Metadata = { title: 'Beranda' };
 
+const PIL = 'inline-flex min-h-11 items-center gap-2 rounded-full border border-garis-tipis bg-permukaan px-4 text-sm font-medium shadow-1';
 export default async function Beranda() {
-  const k = await konteks();
-  const [n] = await denganSesi((q) => q<{ bawahan: number; kosong: number; usulan: number }>(`select
-    (select count(distinct m.orang_id)::int from masa_jabatan_versi m where m.kursi_id in (select jangkauan_saya()) and m.kursi_id not in (select kursi_id from kursi_aktif_saya())
-       and m.dicatat_sampai = 'infinity' and exists (select 1 from hari_ini_entitas_saya() h where m.berlaku @> h.hari)) bawahan,
-    (select count(*)::int from jangkauan_saya() j where not exists (select 1 from masa_jabatan_versi m where m.kursi_id = j and m.dicatat_sampai = 'infinity'
-       and exists (select 1 from hari_ini_entitas_saya() h where m.berlaku @> h.hari))) kosong,
-    (select count(*)::int from usulan_jabatan where disetujui_pada is null and dibuat_pada > now() - interval '14 days') usulan`));
-  const [w] = await denganSesi((q) => q<{ berjalan: boolean; sudah: boolean }>('select berjalan, sudah from wizard_saya()'));
-  const angka = [
-    { label: 'Orang di bawah jabatan ini', nilai: n!.bawahan, href: '/bagan' },
-    { label: 'Kursi kosong di jangkauan', nilai: n!.kosong, href: '/bagan' },
-    { label: 'Usulan jabatan menunggu', nilai: n!.usulan, href: '/tugas' },
-  ];
+  const k = await konteks(), hrd = k.peran.some((p) => p === 'ADMIN_HRD' || p === 'STAF_HRD'), mpp = k.fitur.some((f) => f.kode_fitur === 'MPP.LIHAT' || f.kode_fitur === 'MPP.KELOLA');
+  const d = await denganSesi(async (q) => ({ w: (await q<{ berjalan: boolean; sudah: boolean }>('select berjalan, sudah from wizard_saya()'))[0], r: k.aktif ? await ambilRekap(q, hrd, mpp) : null }));
   return (
-    <div className="mx-auto grid max-w-6xl gap-8">
-      <h1 className="text-3xl font-semibold text-balance">Halo, {k.saya.nama.split(' ')[0]}</h1>
-      <Link href={`/karyawan/${k.saya.orang_id}`} className="-mt-5 inline-flex min-h-10 items-center justify-self-start text-biru underline-offset-2 hover:underline">Data saya</Link>
-      {w?.berjalan && <Wizard sudah={w.sudah} />}
-      {!k.aktif && <p className="rounded-xl bg-wadah-biru p-4 text-di-wadah-biru">{k.kursi.length ? 'Pilih jabatan aktif di bagian atas untuk memakai fitur jabatan.' : 'Anda belum memangku jabatan. Hak karyawan tetap tersedia.'}</p>}
-      {k.aktif && (
-        <dl className="grid gap-px overflow-hidden rounded-2xl border border-garis-tipis bg-garis-tipis sm:grid-cols-3">
-          {angka.map((a) => (
-            <Link key={a.label} href={a.href} className="lapis flex flex-col-reverse gap-1 bg-permukaan p-5" {...objek('nav', a.href, a.label)}>
-              <dt className="text-sm text-teks-2">{a.label}</dt><dd className="text-4xl font-semibold tabular-nums text-hijau">{a.nilai}</dd>
-            </Link>
-          ))}
-        </dl>
-      )}
-      <section aria-labelledby="fk">
-        <h2 id="fk" className="text-xl font-semibold">Fitur khusus jabatan ini</h2>
-        <p className="mt-1 max-w-prose text-teks-2">Melekat pada kursi. Saat Anda digantikan, fitur pindah ke pengganti.</p>
-        {k.fitur.length ? (
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {k.fitur.map((f) => (
-              <li key={f.kode_fitur + f.cakupan_jenis} className="kartu flex items-start gap-3 p-4" {...objek('fitur', f.kode_fitur, namaFitur(f.kode_fitur))}>
-                <span className="mt-0.5 text-hijau"><Ikon nama="kunci" /></span>
-                <span className="min-w-0"><span className="block font-medium">{namaFitur(f.kode_fitur)}</span><span className="text-sm text-teks-2">{f.mode === 'EKSKLUSIF' ? 'Hanya jabatan ini' : f.mode === 'CADANGAN' ? 'Cadangan, sedang aktif' : 'Dipegang bersama'}, {CAKUPAN[f.cakupan_jenis]}</span></span>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="mt-4 text-teks-2">Jabatan aktif ini belum memegang fitur khusus.</p>}
-      </section>
+    <div className="latar-abu mx-auto grid max-w-7xl gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0"><h1 className="text-2xl font-semibold text-balance sm:text-3xl">Selamat datang, {k.saya.nama.split(' ')[0]}</h1>
+          {d.r && <p className="text-teks-2">Rekap {k.saya.tenant}, {hrd ? 'seluruh perusahaan' : 'hanya jabatan Anda dan yang di bawahnya'}</p>}</div>
+        <div className="flex flex-wrap gap-2">
+          {d.r && <p className={PIL}><Ikon nama="kalender" className="size-4 text-teks-2" />{tanggal(d.r.a.hari)}</p>}
+          <Link href={`/karyawan/${k.saya.orang_id}`} className={`lapis text-biru ${PIL}`}><Ikon nama="orang" className="size-4" />Data saya</Link>
+        </div>
+      </div>
+      {d.w?.berjalan && <Wizard sudah={d.w.sudah} />}
+      {!k.aktif && <p className="rounded-xl bg-wadah-biru p-4 text-di-wadah-biru">{k.kursi.length ? 'Pilih jabatan aktif di bagian atas untuk melihat rekap dan memakai fitur jabatan.' : 'Anda belum memangku jabatan. Hak karyawan tetap tersedia.'}</p>}
+      {d.r && <Rekap d={d.r} hrd={hrd} />}
     </div>
   );
 }

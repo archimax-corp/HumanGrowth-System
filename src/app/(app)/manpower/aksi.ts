@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { pesanGalat } from '@/lib/db';
-import { DAFTAR_TAHAP, type TiketBerkas } from '@/lib/mpp';
+import { ASPEK, DAFTAR_TAHAP, type BatchBerkas, type ProgramBerkas, type TiketBerkas } from '@/lib/mpp';
 import { denganSesi } from '@/lib/sesi';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i, BLN = /^\d{4}-(0[1-9]|1[0-2])-01$/;
@@ -33,6 +33,24 @@ export const simpanProgram = async (program: string | null, versi: string | null
   nama: v.nama, kategori: v.kategori, jenis: v.jenis, unit: id(v.unit), sasaran: v.sasaran, penyelenggara: v.penyelenggara, persetujuan: v.persetujuan, pelaksanaan: v.pelaksanaan, tanggal_rencana: tgl(v.tanggal_rencana), tanggal_realisasi: tgl(v.tanggal_realisasi),
   target_peserta: n(v.target_peserta), hadir: v.hadir ? n(v.hadir) : null, bukti: v.bukti, catatan: v.catatan })], 'Program tersimpan.');
 export const hapusProgram = async (program: string) => jalan('select mpp_program_hapus($1)', [id(program)], 'Program dihapus.');
+export const simpanBatch = async (batch: string | null, versi: string | null, v: V) => jalan('select mpp_batch_simpan($1,$2,$3) r', [id(batch ?? ''), versi, JSON.stringify({
+  program: id(v.program), bulan: bln(v.bulan), nama: v.nama, kloter: v.kloter, kategori: v.kategori, tanggal: v.tanggal, penyelenggara: v.penyelenggara, lokasi: v.lokasi, tujuan: v.tujuan, standar: v.standar, dokumen: v.dokumen, target: v.target ? n(v.target) / 100 : null })], 'Batch tersimpan.');
+export const hapusBatch = async (batch: string) => jalan('select mpp_batch_hapus($1)', [id(batch)], 'Batch dihapus.');
+export async function simpanPeserta(batch: string, peserta: string | null, versi: string | null, v: V): Promise<Balas> {
+  const nilai = (t: string) => ASPEK.map((_, i) => v[`${t}${i}`] ?? ''), pre = nilai('pre'), post = nilai('post');
+  if ([pre, post].some((x) => x.some(Boolean) && !x.every((s) => s && Number(s) >= 0 && Number(s) <= 100))) return { ok: false, pesan: 'Isi kelima nilai dengan angka 0 sampai 100, atau kosongkan semuanya bila tesnya belum dilakukan.' };
+  const angka = (x: string[]) => (x.some(Boolean) ? x.map(Number) : null);
+  return jalan('select mpp_peserta_simpan($1,$2,$3,$4) r', [id(batch), id(peserta ?? ''), versi, JSON.stringify({ nama: v.nama, unit: v.unit, jabatan: v.jabatan, pre: angka(pre), post: angka(post), reaksi: v.reaksi, perilaku: v.perilaku, dampak: v.dampak, catatan: v.catatan })], 'Data peserta tersimpan.');
+}
+export const hapusPeserta = async (peserta: string) => jalan('select mpp_peserta_hapus($1)', [id(peserta)], 'Peserta dihapus.');
+export async function imporProgram(program: (Omit<ProgramBerkas, 'unit'> & { unit: string | null })[]): Promise<Balas> {
+  if (!Array.isArray(program) || !program.every((p) => p && (p.unit === null || UUID.test(p.unit)))) return { ok: false, pesan: 'Pilih unit sasaran untuk semua unit di berkas.' };
+  return jalan('select mpp_program_impor($1) r', [JSON.stringify(program)], 'Program masuk.');
+}
+export async function imporHasil(batch: BatchBerkas[]): Promise<Balas> {
+  if (!Array.isArray(batch) || !batch.every((b) => b && Array.isArray(b.peserta))) return { ok: false, pesan: 'Berkas tidak berisi hasil training yang sah.' };
+  return jalan('select mpp_hasil_impor($1) r', [JSON.stringify(batch)], 'Hasil training masuk.');
+}
 export const aturTarget = async (v: V) => jalan('select mpp_atur_target($1)', [n(v.target) / 100], 'Target diubah.');
 /** Berkas dibaca di browser; yang sampai ke server permintaan dan data pelamarnya, bukan lembar lain. Batas isi dijaga database. */
 export async function imporMpp(tahun: number, target: number | null, permintaan: TiketBerkas[]): Promise<Balas> {

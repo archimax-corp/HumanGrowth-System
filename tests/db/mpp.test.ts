@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ADMINISTRASI, HASIL, jumlahkan, NOL, tahapPelamar, UNDANGAN, WAWANCARA, type StatusPelamar } from '@/lib/mpp';
+import { ADMINISTRASI, HASIL, jumlahkan, lulus, NOL, skor, tahapPelamar, UNDANGAN, WAWANCARA, type StatusPelamar } from '@/lib/mpp';
 import { dbBaru, kode, masuk, sebagai, tenantContoh, type Contoh, type Pengguna } from './bantu';
 
 let db: Awaited<ReturnType<typeof dbBaru>>, A: Contoh, B: Contoh;
@@ -130,9 +130,64 @@ describe('manpower plan', () => {
     await q1(A.hrdO, 'select mpp_program_hapus($1)', [pusat]);
     expect(await baris('select 1 from mpp_program where program_id=$1', [pusat])).toEqual([]);
   });
+  const program = (unit: string | null, x: object = {}) => ({ nama: 'Pelatihan Uji', jenis: 'RENCANA', unit, persetujuan: 'DISETUJUI', pelaksanaan: 'TERLAKSANA', tanggal_rencana: '2027-05-01', tanggal_realisasi: '2027-05-01', target_peserta: 5, hadir: 2, catatan: 'kendala rahasia', kode_batch: 'TDU05202701', ...x });
+  const peserta = (x: object = {}) => ({ nama: 'Calon Rahasia', unit: 'Toko', jabatan: 'Staf', pre: [60, 60, 60, 60, 60], post: [80, 80, 80, 80, 80], catatan: 'kendala rahasia', ...x });
+  const batch = (x: object = {}) => ({ kode: 'TDU05202701', bulan: '2027-05-01', nama: 'Pelatihan Uji', target: 0.85, peserta: [peserta(), peserta({ post: [61, 61, 61, 61, 61] }), peserta({ post: null })], ...x });
+  it('impor rencana dan hasil training: mengganti tahunnya saja, tersambung lewat kode, nilai hanya untuk pengelola', async () => {
+    const rencana = (p: object[]) => q1(A.hrdO, 'select mpp_program_impor($1)', [JSON.stringify(p)]), hasil = (p: object[]) => q1(A.hrdO, 'select mpp_hasil_impor($1)', [JSON.stringify(p)]);
+    const n = async (t: string) => (await baris(`select count(*)::int n from ${t} where tenant_id=$1 and asal='IMPOR'`, [A.t]))[0].n;
+    const sendiri = await q1(A.hrdO, 'select mpp_program_simpan(null,null,$1)', [JSON.stringify(program(null))]);
+    expect(await rencana([program(null), program(A.toko), program(A.toko, { tanggal_rencana: '2028-01-01' })])).toBe(3);
+    expect(await rencana([program(null)])).toBe(1);
+    expect(await n('mpp_program')).toBe(2); // 2028 tetap ada
+    for (const p of [[program(B.toko)], [], [program(null), program(null, { pelaksanaan: 'LAIN' })]]) expect(await kode(rencana(p))).toBe('23514');
+    expect(await n('mpp_program')).toBe(2);
+    expect(await baris('select 1 from mpp_program where program_id=$1', [sendiri])).toHaveLength(1);
+
+    expect(await hasil([batch(), batch({ kode: 'TDU06202701', bulan: '2027-06-01', peserta: [] })])).toBe(2);
+    expect(await hasil([batch()])).toBe(1);
+    expect(await baris('select kode, peserta, dinilai, lulus from mpp_batch where tenant_id=$1', [A.t])).toEqual([{ kode: 'TDU05202701', peserta: 3, dinilai: 2, lulus: 1 }]);
+    for (const p of [[], [batch(), batch()], [batch({ peserta: [peserta({ pre: [1, 2] })] })], [batch({ peserta: [peserta({ pre: [1, 2, 3, 4, 101] })] })], [batch({ peserta: [peserta({ nama: ' ' })] })]]) expect(await kode(hasil(p))).toBe('23514');
+    expect(await n('mpp_batch')).toBe(1);
+    for (const u of [A.mgr, A.dir]) for (const f of ['mpp_program_impor', 'mpp_hasil_impor']) expect(await kode(q1(u, `select ${f}('[{}]')`))).toBe('42501');
+    for (const t of ['mpp_batch', 'mpp_peserta']) for (const u of [A.mgr, A.dir, B.hrdO]) expect(await sebagai(db.url, u, (q) => q(`select 1 from ${t}`))).toEqual([]);
+    expect(await q1(A.hrdO, 'select count(*)::int from mpp_peserta')).toBe(3);
+    expect(await kode(q1(A.hrdO, 'update mpp_peserta set nama = nama returning 1'))).toBe('42501');
+
+    // hak lihat seluruh perusahaan: jumlah per batch terbaca, orangnya tidak
+    const f = (await baris(`insert into fitur_kursi (tenant_id,kursi_id,kode_fitur,aksi) values ($1,$2,'MPP.LIHAT','JALANKAN') returning fitur_kursi_id id`, [A.t, A.kDir]))[0].id;
+    await db.c.query(`insert into fitur_kursi_versi (tenant_id,fitur_kursi_id,kursi_id,kode_fitur,aksi,mode,alasan_bersama,cakupan_jenis,cakupan_id,berlaku) values ($1,$2,$3,'MPP.LIHAT','JALANKAN','BERSAMA','Direktur perlu melihat seluruh perusahaan','TENANT',$1,'[2020-01-01,)')`, [A.t, f, A.kDir]);
+    expect(await sebagai(db.url, A.dir, (q) => q('select lulus from mpp_batch'))).toEqual([{ lulus: 1 }]);
+    expect(await sebagai(db.url, A.dir, (q) => q('select 1 from mpp_peserta'))).toEqual([]);
+    expect(await kode(q1(A.dir, 'select mpp_batch_simpan(null,null,$1)', [JSON.stringify(batch())]))).toBe('42501');
+  });
+  it('hasil training di aplikasi: kode otomatis, sambung dan lepas dari rencana, jumlah ikut peserta', async () => {
+    const pr = await q1(A.hrdO, 'select mpp_program_simpan(null,null,$1)', [JSON.stringify(program(null, { nama: 'Pelatihan Lain' }))]), kodeProgram = async () => (await baris('select kode_batch k from mpp_program where program_id=$1', [pr]))[0].k;
+    const b = await q1(A.hrdO, 'select mpp_batch_simpan(null,null,$1)', [JSON.stringify(batch({ program: pr }))]), isiBatch = async () => (await baris('select kode, peserta, dinilai, lulus, diubah_pada::text v from mpp_batch where batch_id=$1', [b]))[0];
+    expect((await isiBatch()).kode).toBe('TDU05202702'); expect(await kodeProgram()).toBe('TDU05202702');
+    const simpan = (id: string | null, v: string | null, x: object, u = A.hrdO) => q1(u, 'select mpp_peserta_simpan($1,$2,$3,$4)', [b, id, v, JSON.stringify(peserta(x))]), o = await simpan(null, null, {}), v = await q1(A.hrdO, 'select diubah_pada::text from mpp_peserta where peserta_id=$1', [o]);
+    expect(await isiBatch()).toMatchObject({ peserta: 1, dinilai: 1, lulus: 1 });
+    await simpan(o, v, { post: null });
+    expect(await isiBatch()).toMatchObject({ peserta: 1, dinilai: 0, lulus: 0 });
+    expect(await kode(simpan(o, v, {}))).toBe('23514'); // versi basi
+    expect(await kode(simpan(null, null, {}, A.mgr))).toBe('42501');
+    for (const [s, p] of [['select mpp_peserta_simpan($1,null,null,$2)', [b, JSON.stringify(peserta())]], ['select mpp_peserta_hapus($1)', [o]], ['select mpp_batch_hapus($1)', [b]]] as const) expect(await kode(q1(B.hrdO, s, [...p]))).toBe('23514');
+    await q1(A.hrdO, 'select mpp_batch_simpan($1,$2,$3)', [b, (await isiBatch()).v, JSON.stringify(batch())]);
+    expect(await kodeProgram()).toBeNull();
+    await q1(A.hrdO, 'select mpp_peserta_hapus($1)', [o]);
+    expect((await isiBatch()).peserta).toBe(0);
+    await q1(A.hrdO, 'select mpp_batch_hapus($1)', [b]);
+    expect(await isiBatch()).toBeUndefined();
+  });
+  it('nilai dan kelulusan: database sama dengan aplikasi', async () => {
+    const acak = (i: number) => [0, 1, 2, 3, 4].map((k) => 55 + ((i * 37 + k * 23) % 91) / 2), uji = Array.from({ length: 300 }, (_, i) => [acak(i), acak(i * 7 + 3)] as const);
+    const r = await baris('select mpp_skor(a)::float s, mpp_lulus(a,b) l from (select array(select jsonb_array_elements_text(x->0)::numeric) a, array(select jsonb_array_elements_text(x->1)::numeric) b, i from jsonb_array_elements($1) with ordinality e(x,i)) t order by i', [JSON.stringify(uji)]);
+    expect(r).toEqual(uji.map(([a, b]) => ({ s: skor([...a]), l: lulus([...a], [...b]) })));
+  });
   it('catatan bebas tidak masuk log audit', async () => {
     expect((await baris(`select count(*)::int n from audit.log a where a::text like '%mpp_permintaan%'`))[0].n).toBeGreaterThan(0);
     expect((await baris(`select count(*)::int n from audit.log a where a::text like '%mpp_orang%'`))[0].n).toBeGreaterThan(0);
+    expect((await baris(`select count(*)::int n from audit.log a where a::text like '%mpp_peserta%'`))[0].n).toBeGreaterThan(0);
     expect((await baris(`select count(*)::int n from audit.log a where a::text ~* 'kendala rahasia|calon rahasia|0811-rahasia|rahasia.invalid'`))[0].n).toBe(0);
   });
 });

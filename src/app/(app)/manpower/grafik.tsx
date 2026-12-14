@@ -2,6 +2,7 @@
 import { motion } from 'motion/react';
 import { useState } from 'react';
 import type { Hasil } from '@/lib/mpp';
+import { Kosong, useSaring } from './saring';
 
 const SERI = [['permintaan', 'Permintaan', 'bg-grafik-1'], ['target', 'Target', 'bg-grafik-2'], ['realisasi', 'Realisasi', 'bg-grafik-3']] as const;
 const n = (x: number) => x.toLocaleString('id-ID'), persen = (a: number, b: number) => (b ? `${(Math.round((a / b) * 1000) / 10).toLocaleString('id-ID')}%` : 'Tanpa target');
@@ -11,7 +12,7 @@ function Legenda() {
 }
 type Baris = Record<string, string | number>;
 /** Kartu grafik; setiap grafik punya tabel dengan angka yang sama. */
-function Bingkai({ id, judul, ket, kolom, baris, children, className = '' }: { id: string; judul: string; ket?: string; kolom: [string, string][]; baris: Baris[]; children: React.ReactNode; className?: string }) {
+function Bingkai({ id, judul, ket, alat, kolom, baris, children, className = '' }: { alat?: React.ReactNode; id: string; judul: string; ket?: string; kolom: [string, string][]; baris: Baris[]; children: React.ReactNode; className?: string }) {
   const [tabel, setTabel] = useState(false);
   return (
     <section aria-labelledby={id} className={`kartu grid min-w-0 content-start gap-4 p-5 ${className}`}>
@@ -19,6 +20,7 @@ function Bingkai({ id, judul, ket, kolom, baris, children, className = '' }: { i
         <div><h2 id={id} className="text-lg font-semibold">{judul}</h2>{ket && <p className="max-w-prose text-sm text-teks-2">{ket}</p>}</div>
         <button type="button" onClick={() => setTabel(!tabel)} className="lapis min-h-10 shrink-0 rounded-full px-3 text-sm font-medium text-biru">{tabel ? 'Lihat grafik' : 'Lihat tabel'}<span className="sr-only"> {judul}</span></button>
       </div>
+      {alat}
       {tabel ? (
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={`Tabel ${judul}`}>
           <table className="w-full text-sm">
@@ -69,11 +71,16 @@ export function PerBulan({ d }: { d: Hasil['bulan'] }) {
   );
 }
 
-export function PerUnit({ judul, id, d, className }: { judul: string; id: string; d: Hasil['unit']; className?: string }) {
-  const puncak = Math.max(1, ...d.flatMap((b) => [b.permintaan, b.target, b.realisasi]));
+export function PerUnit({ judul, id, d: semua, className, cari }: { judul: string; id: string; d: Hasil['unit']; className?: string; cari?: boolean }) {
+  const { tampil: d, alat } = useSaring(semua, {
+    teks: (b) => [b.label],
+    urut: [...(cari ? [{ label: 'Target terbesar', nilai: (b: Hasil['unit'][number]) => b.target, arah: -1 as const }] : [{ label: 'Urutan tetap', nilai: () => 0 }]), { label: 'Nama A ke Z', nilai: (b) => b.label }, { label: 'Terpenuhi tertinggi', nilai: (b) => (b.target ? b.realisasi / b.target : null), arah: -1 }, { label: 'Terpenuhi terendah', nilai: (b) => (b.target ? b.realisasi / b.target : null) }, { label: 'Pelamar terbanyak', nilai: (b) => b.pelamar, arah: -1 }],
+  }, 'Cari unit');
+  const puncak = Math.max(1, ...semua.flatMap((b) => [b.permintaan, b.target, b.realisasi]));
   return (
-    <Bingkai id={id} judul={judul} kolom={[['label', 'Unit'], ...RINCI.slice(0, 3), ['pct', 'Terpenuhi'], ...RINCI.slice(3)]} baris={d.map((b) => ({ ...b, pct: persen(b.realisasi, b.target) }))} className={className}>
+    <Bingkai id={id} judul={judul} kolom={[['label', 'Unit'], ...RINCI.slice(0, 3), ['pct', 'Terpenuhi'], ...RINCI.slice(3)]} baris={d.map((b) => ({ ...b, pct: persen(b.realisasi, b.target) }))} className={className} alat={cari && semua.length > 1 ? alat : undefined}>
       <Legenda />
+      {!d.length && <Kosong />}
       <ul className="grid gap-4">{d.map((b) => (
         <li key={b.label} className="grid gap-1">
           <p className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 font-medium">{b.label}</span><span className="shrink-0 tabular-nums text-teks-2">{b.target ? `${persen(b.realisasi, b.target)} terpenuhi` : 'Tanpa target'}</span></p>

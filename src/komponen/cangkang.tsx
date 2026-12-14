@@ -78,7 +78,7 @@ function Isi({ k, children }: { k: Konteks; children: React.ReactNode }) {
           <Link href="/akun" className="lapis grid size-12 place-items-center rounded-full" aria-label="Keamanan akun"><Ikon nama="kunci" /></Link>
           <form action={keluar}><button className="lapis grid size-12 place-items-center rounded-full" aria-label={`Keluar (${k.saya.nama})`}><Ikon nama="keluar" /></button></form>
         </header>
-        <motion.main id="utama" tabIndex={-1} key={jalur} initial={{ y: 12 }} animate={{ y: 0 }} className="flex-1 px-4 pb-28 pt-6 outline-none md:px-8 md:pb-12">
+        <motion.main id="utama" tabIndex={-1} key={jalur} initial={{ y: 12 }} animate={{ y: 0 }} className="flex-1 px-4 pb-28 pt-6 outline-none has-[.latar-abu]:bg-permukaan-2 md:px-8 md:pb-12">
           {children}
         </motion.main>
       </div>

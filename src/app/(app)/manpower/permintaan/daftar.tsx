@@ -1,13 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { DialogIsian } from '@/komponen/dialog-isian';
 import { useAksi, type Aksi } from '@/komponen/menu-konteks';
 import { objek } from '@/komponen/objek';
-import { namaBulan, STATUS, type Status } from '@/lib/mpp';
+import { KELOMPOK, namaBulan, STATUS, type Kelompok, type Status } from '@/lib/mpp';
 import { simpanPermintaan } from '../aksi';
-import { borang, type Opsi } from './borang';
+import { Kosong, useSaring } from '../saring';
+import { borang, opsi, type Opsi } from './borang';
 
 export function Tambah({ kursi, hari }: { kursi: Opsi; hari: string }) {
   const [buka, setBuka] = useState(false), router = useRouter();
@@ -23,18 +24,20 @@ export function Tambah({ kursi, hari }: { kursi: Opsi; hari: string }) {
   );
 }
 
-export type Baris = { id: string; tiket: string; unit: string; jabatan: string; bulan: string; status: Status; jumlah: number; target: number; realisasi: number; pelamar: number };
+export type Baris = { id: string; tiket: string; unit: string; kelompok: Kelompok; tingkat: string | null; jabatan: string; bulan: string; status: Status; jumlah: number; target: number; realisasi: number; pelamar: number };
 export function Daftar({ baris }: { baris: Baris[] }) {
-  const router = useRouter(), [cari, setCari] = useState(''), [status, setStatus] = useState(''), kunci = useDeferredValue(cari.trim().toLowerCase());
+  const router = useRouter();
   useAksi(useMemo<Aksi[]>(() => [{ id: 'mpp-buka', jenis: 'permintaan', label: 'Buka permintaan', jalan: (o) => router.push(`/manpower/permintaan/${o.id}`) }], [router]));
-  const tampil = baris.filter((b) => (!status || b.status === status) && (!kunci || `${b.tiket} ${b.unit} ${b.jabatan}`.toLowerCase().includes(kunci)));
+  const { tampil, alat } = useSaring(baris, {
+    teks: (b) => [b.tiket, b.unit, b.jabatan, b.tingkat, namaBulan(b.bulan)],
+    saring: [{ label: 'Status', nilai: (b) => b.status, pilihan: opsi(STATUS) }, { label: 'Kelompok', nilai: (b) => b.kelompok, pilihan: opsi(KELOMPOK) }, { label: 'Unit', nilai: (b) => b.unit }, { label: 'Tingkat jabatan', nilai: (b) => b.tingkat }],
+    urut: [{ label: 'Bulan terbaru', nilai: (b) => b.bulan, arah: -1 }, { label: 'Bulan terlama', nilai: (b) => b.bulan }, { label: 'Jabatan A ke Z', nilai: (b) => b.jabatan }, { label: 'Unit A ke Z', nilai: (b) => b.unit }, { label: 'Kekurangan terbanyak', nilai: (b) => b.target - b.realisasi, arah: -1 }, { label: 'Pelamar terbanyak', nilai: (b) => b.pelamar, arah: -1 }, { label: 'Jumlah diminta terbanyak', nilai: (b) => b.jumlah, arah: -1 }],
+  }, 'Cari tiket, unit, atau jabatan');
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap gap-3">
-        <label className="min-w-0 flex-1 basis-60"><span className="sr-only">Cari permintaan</span><input type="search" className="isian" placeholder="Cari tiket, unit, atau jabatan" value={cari} onChange={(e) => setCari(e.target.value)} /></label>
-        <label><span className="sr-only">Status</span><select className="isian" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Semua status</option>{Object.entries(STATUS).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
-      </div>
+      {alat}
       <p aria-live="polite" className="text-sm text-teks-2">{tampil.length.toLocaleString('id-ID')} permintaan</p>
+      {!tampil.length && baris.length > 0 && <Kosong />}
       {tampil.length > 0 && (
         <ul className="kartu divide-y divide-garis-tipis overflow-hidden">{tampil.map((b) => (
           <li key={b.id}>

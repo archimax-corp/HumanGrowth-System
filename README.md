@@ -56,6 +56,11 @@ Dasbor pemenuhan permintaan karyawan, daftar permintaan, data pelamar per orang 
 
 Berkas dibaca di browser. Yang dikirim hanya permintaan dan isi dua lembar pelamar (termasuk nama, nomor HP, dan tautan CV). Data pelamar hanya terbaca pemegang hak kelola Manpower Plan dan tidak masuk log audit. Mengimpor tahun yang sama lagi mengganti riwayat impor tahun itu, termasuk data pelamar dan perubahan sesudahnya. Permintaan yang dibuat di aplikasi tidak tersentuh.
 
+Data People Development diimpor dari dua berkas, dalam urutan bebas: **Rencana training** dari Training Plan
+Achievement dan **Hasil training** dari Training Effectiveness. Keduanya tersambung lewat kode batch. Mengimpor tahun
+yang sama lagi mengganti hasil impor tahun itu. Nama dan nilai peserta hanya terbaca pemegang hak kelola Manpower Plan
+seluruh perusahaan dan tidak masuk log audit.
+
 ## Mengembangkan
 
 ```
